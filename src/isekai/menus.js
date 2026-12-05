@@ -14,7 +14,7 @@ import {
   questComplete,
   region,
   resetSave,
-  freezeSaves,
+  restoreSave,
   runtime,
   save,
   titles,
@@ -345,8 +345,7 @@ const MENUS = {
             const json = decodeURIComponent(escape(atob(text)))
             const data = JSON.parse(json)
             if (!data || !data.hero || typeof data.hero.level !== 'number') throw new Error('not a save')
-            freezeSaves()
-            localStorage.setItem('isekai.save.v1', json)
+            restoreSave(data)
             game.ui.toast('Save restored — restarting')
             setTimeout(() => location.reload(), 600)
           } catch {

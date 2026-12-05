@@ -539,21 +539,30 @@ export class UI {
             </div>
           </div>`
         const input = box.querySelector('input')
+        let begun = false
         const go = () => {
+          // A double tap must not start the story twice (two listeners skip two lines a tap).
+          if (begun) return
+          begun = true
           const name = input.value.trim().slice(0, 16) || defaultName
+          input.blur()
           this.game.sfx.ui()
           story(name)
         }
-        input.addEventListener('submit', go)
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') go()
+        })
         box.querySelector('button').addEventListener('click', go)
       }
       const story = (name) => {
         let i = 0
         box.innerHTML = `<div><div class="line"></div><div class="hint">tap to continue</div></div><button type="button" class="skip">Skip ▸▸</button>`
         const line = box.querySelector('.line')
+        let done = false
         const show = () => {
           line.style.opacity = 0
           setTimeout(() => {
+            if (done) return
             line.innerHTML = lines[i].replaceAll('{name}', esc(name))
             line.style.transition = 'opacity .5s'
             line.style.opacity = 1
@@ -566,6 +575,8 @@ export class UI {
           show()
         }
         const finish = () => {
+          if (done) return
+          done = true
           box.removeEventListener('pointerdown', next)
           box.classList.remove('on')
           box.innerHTML = ''

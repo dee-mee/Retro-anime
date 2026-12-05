@@ -50,9 +50,42 @@ function freshSave() {
   }
 }
 
+/** The Android app keeps its own copy of the save in a file, and hands it in at start-up. */
+function nativeBackup() {
+  try {
+    const json = window.ReactNativeWebView?.injectedObjectJson?.()
+    const raw = json && JSON.parse(json)?.save
+    return typeof raw === 'string' && raw ? raw : null
+  } catch {
+    return null
+  }
+}
+
+const savedAt = (raw) => {
+  try {
+    return JSON.parse(raw)?.savedAt || 0
+  } catch {
+    return -1
+  }
+}
+
+/** Whichever copy is newer: the WebView's storage, or the app's file. */
+function newestRaw() {
+  let local = null
+  try {
+    local = localStorage.getItem(SAVE_KEY)
+  } catch {
+    local = null
+  }
+  const native = nativeBackup()
+  if (!native) return local
+  if (!local) return native
+  return savedAt(native) > savedAt(local) ? native : local
+}
+
 function load() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY)
+    const raw = newestRaw()
     if (!raw) return freshSave()
     const s = JSON.parse(raw)
     // A save from before the Forbidden Forest existed has already left it.
@@ -85,18 +118,46 @@ export function freezeSaves() {
   frozen = true
   clearTimeout(saveTimer)
 }
-export function persist(now = false) {
+function writeSave() {
   if (frozen) return
   clearTimeout(saveTimer)
-  const write = () => {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(save))
-    } catch {
-      /* private mode or full storage: the run goes on, it just will not be there next time */
-    }
+  saveTimer = 0
+  save.savedAt = Date.now()
+  const json = JSON.stringify(save)
+  try {
+    localStorage.setItem(SAVE_KEY, json)
+  } catch {
+    /* private mode or full storage: the app's own copy below still gets it */
   }
-  if (now) write()
-  else saveTimer = setTimeout(write, 400)
+  // In the Android app, also hand the save to the app, which writes it to a file. The
+  // WebView's storage reaches the disk lazily, and Android may kill a backgrounded app
+  // before it does.
+  try {
+    window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'save', save: json }))
+  } catch {
+    /* not in the app */
+  }
+}
+
+export function persist(now = false) {
+  if (frozen) return
+  if (now) return writeSave()
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(writeSave, 400)
+}
+
+/** Write a pending save right now: the app is going to the background or closing. */
+export function flushSave() {
+  if (save.started) writeSave()
+}
+
+if (typeof window !== 'undefined') {
+  window.isekaiFlush = flushSave
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSave()
+  })
+  window.addEventListener('pagehide', flushSave)
+  document.addEventListener('freeze', flushSave)
 }
 
 export function resetSave() {
@@ -106,6 +167,24 @@ export function resetSave() {
     localStorage.removeItem('isekai.colony.v1')
   } catch {
     /* nothing to clear */
+  }
+  try {
+    window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'save', save: '' }))
+  } catch {
+    /* not in the app */
+  }
+}
+
+/** Replace the save with one from a backup code, everywhere it is kept. Then reload. */
+export function restoreSave(data) {
+  freezeSaves()
+  data.savedAt = Date.now()
+  const json = JSON.stringify(data)
+  localStorage.setItem(SAVE_KEY, json)
+  try {
+    window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'save', save: json }))
+  } catch {
+    /* not in the app */
   }
 }
 
