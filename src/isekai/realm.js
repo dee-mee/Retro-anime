@@ -188,11 +188,12 @@ export function layoutFor(key) {
           site = { x: sx + (door.x - sx) * 0.35, z: sz + (door.z - sz) * 0.35 }
         }
         // The guild clerk and the innkeeper work indoors, behind their counters.
-        if (kind === 'guild' || kind === 'inn') {
+        // The village elder pours tea in their own house.
+        if ((kind === 'guild' || kind === 'inn' || kind === 'elder') && !L.rooms.some((rm) => rm.kind === kind)) {
           const room = roomFor(kind)
           L.rooms.push(room)
           L.doors.push({ kind, x: door.x, z: door.z, title: room.title })
-          site = kind === 'guild' ? { x: room.counter.x - 1, z: room.counter.z - 1.1 } : { x: room.counter.x - 0.8, z: room.counter.z }
+          site = kind === 'guild' ? { x: room.counter.x - 1, z: room.counter.z - 1.1 } : kind === 'elder' ? { x: room.counter.x - 1.6, z: room.counter.z - 1.25 } : { x: room.counter.x - 0.8, z: room.counter.z }
         }
         L.sites.set(npc.id, { site, anchor, kind, village: v.name, door })
       }

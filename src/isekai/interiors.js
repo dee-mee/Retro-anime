@@ -18,6 +18,7 @@ export const INTERIOR_AT = {
   home: { x: -98, z: -100 },
   inn: { x: 98, z: -100 },
   guild: { x: -98, z: 100 },
+  elder: { x: 98, z: 100 },
 }
 
 /** The rooms themselves: size, colours, where the stairs climb and where the loft is. */
@@ -25,6 +26,8 @@ const ROOMS = {
   home: { w: 12, d: 10, wall: 0xe8dcc0, floor: 0x9a6a42, trim: 0x5b3a24, title: 'Your Home' },
   inn: { w: 16, d: 12, wall: 0xe0cfa8, floor: 0x8a5a36, trim: 0x4a2e1c, title: 'The Sleepy Slime Inn' },
   guild: { w: 18, d: 14, wall: 0xd8c8a0, floor: 0x7a5232, trim: 0x3e2614, title: 'Adventurers’ Guild' },
+  // The elder's house: a tatami tea room with paper walls.
+  elder: { w: 14, d: 11, wall: 0xf4ecd8, floor: 0xc8b878, trim: 0x4a3020, title: 'The Elder’s Tea House' },
 }
 
 /** One room's layout in world space, for walking, talking and building. */
@@ -48,9 +51,9 @@ export function roomFor(kind) {
     loft,
     door: { x: at.x, z: at.z + hd - 0.9 },
     spawn: { x: at.x, z: at.z + hd - 2.2 },
-    bed: kind !== 'guild' ? { x: loft.x1 - 1.4, z: loft.z0 + 1.3 } : null,
+    bed: kind === 'home' || kind === 'inn' ? { x: loft.x1 - 1.4, z: loft.z0 + 1.3 } : null,
     board: kind === 'guild' ? { x: at.x + hw - 1.2, z: at.z } : null,
-    counter: kind === 'guild' ? { x: at.x - 1, z: at.z - hd + 5.2 } : kind === 'inn' ? { x: at.x - hw + 4.5, z: at.z + 0.5 } : null,
+    counter: kind === 'guild' ? { x: at.x - 1, z: at.z - hd + 5.2 } : kind === 'inn' ? { x: at.x - hw + 4.5, z: at.z + 0.5 } : kind === 'elder' ? { x: at.x + 1.6, z: at.z + 0.2 } : null,
   }
 }
 
@@ -179,7 +182,83 @@ export function buildRoom(room, box, cyl, shell) {
     solid(x, z, 0.9)
   }
 
+  // Little things that make a room lived in.
+  const plant = (x, z, big = false) => {
+    cyl(0xb05a3a, x, Y + 0.25, z, 0.5, 0.5, 0.5)
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      box(0x3a8a3a, x + Math.cos(a) * 0.15, Y + 0.7 + (i % 2) * 0.2 + (big ? 0.3 : 0), z + Math.sin(a) * 0.15, 0.3, big ? 0.9 : 0.5, 0.3)
+    }
+    solid(x, z, 0.35)
+  }
+  // A framed picture on a wall: `side` is which wall (back, left, right).
+  const picture = (side, along, colors, w = 1.2, h = 0.9) => {
+    const y = Y + 2.1
+    const put = (c, dx, dy, sx, sy) => {
+      if (side === 'back') box(c, r.x + along + dx, y + dy, r.z - r.hd + 0.17, sx, sy, 0.04)
+      else box(c, r.x + (side === 'left' ? -r.hw + 0.17 : r.hw - 0.17), y + dy, r.z + along + dx, 0.04, sy, sx)
+    }
+    put(r.trim, 0, 0, w + 0.14, h + 0.14)
+    const n = colors.length
+    colors.forEach((c, i) => put(c, -w / 2 + (w / n) * (i + 0.5), 0, w / n, h - 0.02))
+  }
+
+  if (r.kind === 'elder') {
+    // Tatami mats with dark borders, paper screens on the walls, and a low tea table.
+    for (let i = -2; i <= 2; i++) for (let k = -1; k <= 1; k++) {
+      box(0x2a3a2a, r.x + i * 2.2, Y + 0.012, r.z + 0.6 + k * 2.4, 2.18, 0.01, 2.38)
+      box(0xd8cc88, r.x + i * 2.2, Y + 0.02, r.z + 0.6 + k * 2.4, 2.06, 0.01, 2.26)
+    }
+    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const z = r.z - r.hd * 0.6 + k * (r.d * 0.32)
+      box(0xfaf4e4, r.x + side * (r.hw - 0.16), Y + 1.9, z, 0.04, 2.0, 1.1, 'glow')
+      for (let g = 0; g < 3; g++) box(r.trim, r.x + side * (r.hw - 0.18), Y + 1.3 + g * 0.6, z, 0.04, 0.04, 1.1)
+    }
+    // The tokonoma alcove: a hanging scroll and an arrangement.
+    const ax = r.x + 3.2
+    box(0x8a6a48, ax, Y + 0.12, r.z - r.hd + 0.9, 2.4, 0.24, 1.2)
+    box(0xf4ecd8, ax, Y + 2.0, r.z - r.hd + 0.18, 0.8, 1.8, 0.03)
+    box(0x1a1a1a, ax, Y + 2.2, r.z - r.hd + 0.2, 0.08, 1.0, 0.02)
+    box(0x1a1a1a, ax - 0.12, Y + 1.8, r.z - r.hd + 0.2, 0.3, 0.06, 0.02)
+    box(0xc83a3a, ax + 0.22, Y + 1.45, r.z - r.hd + 0.2, 0.12, 0.12, 0.02)
+    cyl(0x3a5a8a, ax - 0.6, Y + 0.45, r.z - r.hd + 0.9, 0.3, 0.4, 0.3)
+    box(0xffb8c8, ax - 0.6, Y + 0.85, r.z - r.hd + 0.9, 0.5, 0.3, 0.4)
+    solid(ax, r.z - r.hd + 0.9, 1.0)
+    // The tea table, cushions, a teapot and cups.
+    const c = r.counter
+    box(0x5a3020, c.x - 1.6, Y + 0.32, c.z, 2.2, 0.1, 1.4)
+    for (const [dx, dz] of [[-0.9, -0.55], [0.9, -0.55], [-0.9, 0.55], [0.9, 0.55]]) box(0x3a2014, c.x - 1.6 + dx, Y + 0.14, c.z + dz, 0.1, 0.28, 0.1)
+    cyl(0x6a7a5a, c.x - 1.6, Y + 0.48, c.z, 0.3, 0.22, 0.3)
+    for (const dx of [-0.6, 0.6]) cyl(0xf0e8d8, c.x - 1.6 + dx, Y + 0.42, c.z + 0.3, 0.14, 0.1, 0.14)
+    for (const [dx, dz] of [[-2.6, 0], [1.0, 0], [0, -1.2], [0, 1.2]]) box(0x8a2a3a, c.x - 1.6 + dx * 0.5, Y + 0.06, c.z + dz, 0.8, 0.12, 0.8)
+    solid(c.x - 1.6, c.z, 1.0)
+    // Paper lanterns standing in the corners.
+    for (const [lx, lz] of [[-r.hw + 0.7, -r.hd + 0.7], [-r.hw + 0.7, r.hd - 0.8], [r.hw - 0.7, r.hd - 0.8]]) {
+      box(r.trim, r.x + lx, Y + 0.5, r.z + lz, 0.08, 1.0, 0.08)
+      box(0xffe8b8, r.x + lx, Y + 1.2, r.z + lz, 0.42, 0.55, 0.42, 'glow')
+      solid(r.x + lx, r.z + lz, 0.3)
+    }
+    plant(r.x - r.hw + 0.8, r.z, true)
+    picture('back', -3.6, [0x8ac8e8, 0x6aa86a, 0xf4ecd8])
+  }
+
   if (r.kind === 'home') {
+    // A cosy corner from home: a plant, a picture of Class 2-B, a cat asleep by the fire.
+    plant(r.x + r.hw - 0.7, r.z + r.hd - 0.8, true)
+    plant(r.x - r.hw + 0.7, r.z + r.hd - 0.8)
+    picture('back', -3.2, [0x1f2a48, 0x2a3e78, 0x1f2a48, 0x2a3e78, 0x1f2a48], 1.4, 0.8)
+    box(0xe8d0a0, r.x - 3.2, Y + 1.55, r.z - r.hd + 0.2, 0.9, 0.1, 0.02)
+    const cx = r.x - r.hw + 1.4
+    const cz = r.z + 1.9
+    box(0xe8a050, cx, Y + 0.14, cz, 0.55, 0.28, 0.4)
+    box(0xe8a050, cx + 0.3, Y + 0.24, cz + 0.05, 0.26, 0.24, 0.26)
+    box(0xe8a050, cx + 0.36, Y + 0.4, cz - 0.06, 0.06, 0.1, 0.06)
+    box(0xe8a050, cx + 0.36, Y + 0.4, cz + 0.16, 0.06, 0.1, 0.06)
+    box(0xd88a3a, cx - 0.35, Y + 0.08, cz + 0.1, 0.4, 0.08, 0.08)
+    box(0x7a3a6a, cx, Y + 0.02, cz, 1.0, 0.03, 0.8)
+    // Your old school bag, the one thing that came with you.
+    box(0x2a2018, r.x + 2.5, Y + 1.1, r.z + 3.2, 0.6, 0.45, 0.25)
+    box(0xc8a050, r.x + 2.5, Y + 1.15, r.z + 3.07, 0.12, 0.08, 0.02)
     fireplace(r.x - r.hw + 0.55, r.z + 0.5)
     table(r.x - 1.5, r.z + 1.2)
     shelf(r.x + r.hw - 0.4, r.z + 2, true)
@@ -200,6 +279,12 @@ export function buildRoom(room, box, cyl, shell) {
     table(r.x + 2, r.z + 1.5, true)
     table(r.x + 5, r.z + 3.4, true)
     table(r.x + 1.5, r.z + 4.2, true)
+    plant(r.x + r.hw - 0.7, r.z + r.hd - 0.8, true)
+    picture('right', -1.5, [0x6aa8d8, 0x8ac86a, 0x6a8a4a])
+    // Tankards and plates on the bar, a menu board behind it.
+    for (let i = 0; i < 4; i++) cyl(0xc8a060, r.counter.x + 1.6, Y + 1.25, r.counter.z - 1.5 + i, 0.18, 0.2, 0.18)
+    box(0x2a2a2a, r.x - r.hw + 0.2, Y + 2.4, r.counter.z, 0.04, 0.9, 1.6)
+    for (let i = 0; i < 4; i++) box(0xf4ecd8, r.x - r.hw + 0.22, Y + 2.7 - i * 0.2, r.counter.z - 0.2, 0.02, 0.05, 1.0)
     // Guest rooms along the loft: doors in the back wall.
     for (let i = 0; i < 3; i++) box(0x4a2e1c, r.loft.x0 + 1.4 + i * 2.2, Y + r.loft.h + 1.0, r.z - r.hd + 0.17, 0.9, 1.9, 0.06)
     box(0xffe8b0, r.x, Y + 3.2, r.z, 0.4, 0.4, 0.4, 'glow')
@@ -224,6 +309,15 @@ export function buildRoom(room, box, cyl, shell) {
     table(r.x - 4, r.z + 2.5)
     table(r.x + 1.5, r.z + 3.2)
     table(r.x - 4, r.z + 5.2)
+    plant(r.x + r.hw - 0.7, r.z + r.hd - 0.8, true)
+    plant(r.x - r.hw + 0.7, r.z - r.hd + 0.9, true)
+    // A rank chart, F to S, over the counter, and crossed swords on the back wall.
+    ;[0x8a8a8a, 0x5aa85a, 0x4a8ad8, 0x9a5ad8, 0xe8b030, 0xd83a3a].forEach((c, i) => box(c, r.counter.x - 2.5 + i, Y + 2.7, r.z - r.hd + 0.17, 0.8, 0.5, 0.04))
+    for (const s of [-1, 1]) {
+      const g = s * 0.5
+      box(0xc8ccd8, r.x + 5 + g * 0.6, Y + 2.3, r.z - r.hd + 0.18, 0.08, 1.4, 0.03)
+    }
+    box(0xc83a3a, r.x + 5, Y + 2.2, r.z - r.hd + 0.19, 0.9, 0.9, 0.02)
     // Lanterns on the walls (a chandelier would hide the room from the camera above).
     for (const [lx, lz] of [[-r.hw + 0.25, -2], [-r.hw + 0.25, 3], [r.hw - 0.25, 3.5], [-3, r.hd - 0.25], [3, r.hd - 0.25]]) {
       box(0x3a2a1a, r.x + lx, Y + 2.5, r.z + lz, 0.2, 0.1, 0.2)
@@ -231,6 +325,13 @@ export function buildRoom(room, box, cyl, shell) {
     }
   }
 
+  // Futons for the party, rolled out on the loft beside the bed.
+  for (const f of futonsOf(r)) {
+    if (f.floor) continue
+    box(0xf4ecd8, f.x, Y + r.loft.h + 0.06, f.z, 1.0, 0.1, 2.0)
+    box([0xc84a5a, 0x4a8ac8, 0x5aa86a, 0xe0a040][f.i % 4], f.x, Y + r.loft.h + 0.13, f.z + 0.35, 1.02, 0.06, 1.25)
+    box(0xffffff, f.x, Y + r.loft.h + 0.16, f.z - 0.7, 0.7, 0.1, 0.35)
+  }
   // A bed on the loft: yours at home, a rented one at the inn.
   if (r.bed) {
     box(0x6a4024, r.bed.x, Y + r.loft.h + 0.3, r.bed.z, 1.4, 0.5, 2.2)
@@ -240,6 +341,19 @@ export function buildRoom(room, box, cyl, shell) {
     solid(r.bed.x, r.bed.z, 0.75)
   }
   return obstacles
+}
+
+/**
+ * Where everyone sleeps: the bed for the hero, then futons on the loft for the party, then,
+ * if the party outgrows the loft, a row on the rug downstairs. `lift` is how high the body lies.
+ */
+export function futonsOf(r) {
+  if (!r.bed) return []
+  const out = []
+  const n = Math.max(0, Math.floor((r.bed.x - 0.7 - (r.loft.x0 + 0.6)) / 1.3))
+  for (let i = 0; i < n; i++) out.push({ i, x: r.bed.x - 1.35 - i * 1.3, z: r.bed.z, y: FLOOR_Y + r.loft.h, lift: 0.18 })
+  for (let i = 0; i < 4; i++) out.push({ i: n + i, x: r.x - 1.5 + i * 1.2, z: r.z - 0.6, y: FLOOR_Y, lift: 0.06, floor: true })
+  return out
 }
 
 /** A dark backdrop box, seen from the inside. */

@@ -303,6 +303,8 @@ const MENUS = {
        <div class="muted" style="text-align:left">Lower settings save battery and keep the frame rate smooth on older phones.</div>
        <div class="sec">SOUND</div>
        <div class="seg"><button type="button" data-s="1" class="${sound ? 'on' : ''}">On</button><button type="button" data-s="0" class="${sound ? '' : 'on'}">Off</button></div>
+       <div class="sec">MUSIC</div>
+       <div class="seg"><button type="button" data-m="1" class="${save.settings.music !== false ? 'on' : ''}">On</button><button type="button" data-m="0" class="${save.settings.music === false ? 'on' : ''}">Off</button></div>
        <div class="sec">CONTROLS</div>
        <div class="muted" style="text-align:left">Left side: move with the joystick. Right side: drag to turn the camera, pinch to zoom. Hold \u{1F528} to keep attacking.<br/>Keyboard: WASD move · J/Space attack · 1–4 spells · Shift dash · Q potion · E talk.</div>
        <div class="sec">SAVE</div>
@@ -331,6 +333,15 @@ const MENUS = {
               return
             }
             game.applyLook()
+            MENUS.settings(game)
+          })
+        )
+        root.querySelectorAll('[data-m]').forEach((b) =>
+          b.addEventListener('click', () => {
+            save.settings.music = b.dataset.m === '1'
+            persist()
+            game.music.play(null)
+            game._musicT = 0
             MENUS.settings(game)
           })
         )

@@ -1529,9 +1529,10 @@ export class Astronauts {
 
       // Root transform for the whole character. The rig is authored at 2.2 units tall, so
       // CREW_SCALE rides along here and everything downstream inherits it.
-      e.set(0, agent.yaw, 0)
+      // `lie` (0–1) tips a character onto their back, `lift` raises them (onto a bed, say).
+      e.set(-(agent.lie || 0) * Math.PI * 0.5, agent.yaw, 0, 'YXZ')
       q.setFromEuler(e)
-      v.set(agent.pos.x, agent.pos.y, agent.pos.z)
+      v.set(agent.pos.x, agent.pos.y + (agent.lift || 0), agent.pos.z)
       root.compose(v, q, one.setScalar(s * CREW_SCALE))
       one.setScalar(1)
 

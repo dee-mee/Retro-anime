@@ -27,13 +27,23 @@ export const MONSTERS = {
   ogre: { name: 'Ogre', color: 0x7a9a5a, size: 1.1, hp: 260, atk: 19, xp: 75, gold: 45, speed: 1.5, shape: 'ogre' },
   ogre_chief: { name: 'Ogre Chieftain', color: 0x5a7a4a, size: 1.7, hp: 900, atk: 30, xp: 380, gold: 260, speed: 1.6, shape: 'ogre', crown: true, boss: true },
 
+  // Beasts and brutes beyond the slimes.
+  wolf: { name: 'Grey Wolf', color: 0x8a8f9a, size: 0.62, hp: 30, atk: 7, xp: 11, gold: 5, speed: 2.4, shape: 'wolf' },
+  goblin: { name: 'Goblin', color: 0x6aa84a, size: 0.55, hp: 40, atk: 9, xp: 14, gold: 10, speed: 2.0, shape: 'goblin' },
+  bat: { name: 'Cave Bat', color: 0x5a3a7a, size: 0.5, hp: 48, atk: 11, xp: 17, gold: 8, speed: 2.6, shape: 'bat' },
+  golem: { name: 'Sand Golem', color: 0xc8a068, size: 0.8, hp: 120, atk: 20, xp: 42, gold: 22, speed: 1.3, shape: 'golem', core: 0xffb03a },
+  ice_wolf: { name: 'Frost Wolf', color: 0xd8ecff, size: 0.72, hp: 120, atk: 24, xp: 44, gold: 22, speed: 2.6, shape: 'wolf' },
+  ice_golem: { name: 'Ice Golem', color: 0x9ac8e8, size: 0.9, hp: 160, atk: 28, xp: 56, gold: 28, speed: 1.3, shape: 'golem', core: 0x9ff4ff },
+  hellhound: { name: 'Hellhound', color: 0x3a1a1a, size: 0.75, hp: 190, atk: 36, xp: 70, gold: 36, speed: 2.8, shape: 'wolf', glow: true },
+  fire_bat: { name: 'Ember Bat', color: 0xc8401a, size: 0.55, hp: 160, atk: 34, xp: 60, gold: 30, speed: 2.8, shape: 'bat', glow: true },
+
   // Bosses: one per region, summoned by the region's last quest.
   king_slime: { name: 'King Slime', color: 0x5fd45a, size: 1.9, hp: 320, atk: 12, xp: 150, gold: 120, speed: 1.3, crown: true, boss: true },
-  hydra: { name: 'Venom Hydra', color: 0x8a3ec8, size: 2.0, hp: 700, atk: 22, xp: 320, gold: 240, speed: 1.5, horns: true, spikes: true, boss: true },
+  hydra: { name: 'Venom Hydra', color: 0x8a3ec8, size: 1.6, shape: 'hydra', hp: 700, atk: 22, xp: 320, gold: 240, speed: 1.5, horns: true, spikes: true, boss: true },
   wyrm: { name: 'Sandscale Wyrm', color: 0xd8a040, size: 2.2, hp: 1300, atk: 34, xp: 600, gold: 420, speed: 1.6, horns: true, boss: true },
-  titan: { name: 'Frost Titan', color: 0x9fd8ff, size: 2.4, hp: 2200, atk: 46, xp: 1000, gold: 700, speed: 1.4, crown: true, spikes: true, boss: true },
-  forest_lord: { name: 'The Forest Lord', color: 0x3a6a2a, size: 2.1, hp: 240, atk: 11, xp: 120, gold: 80, speed: 1.3, horns: true, spikes: true, boss: true },
-  demon_lord: { name: 'Demon Lord Zarvok', color: 0x2a1030, size: 2.6, hp: 4000, atk: 62, xp: 2500, gold: 2000, speed: 1.8, horns: true, crown: true, glow: true, boss: true },
+  titan: { name: 'Frost Titan', color: 0x9fd8ff, size: 2.0, shape: 'golem', core: 0x9ff4ff, hp: 2200, atk: 46, xp: 1000, gold: 700, speed: 1.4, crown: true, spikes: true, boss: true },
+  forest_lord: { name: 'The Forest Lord', color: 0x4a5a3a, size: 1.6, shape: 'wolf', hp: 240, atk: 11, xp: 120, gold: 80, speed: 1.3, horns: true, spikes: true, boss: true },
+  demon_lord: { name: 'Demon Lord Zarvok', color: 0x8a4a8a, size: 1.7, shape: 'demon', hp: 4000, atk: 62, xp: 2500, gold: 2000, speed: 1.8, horns: true, crown: true, glow: true, boss: true },
 }
 
 /**
@@ -51,7 +61,7 @@ export const REGIONS = [
     chapter: 0,
     name: 'Forbidden Forest',
     blurb: 'Where the extra one was thrown away. Dense, dark, and full of glowing fruit.',
-    monsters: ['slime', 'aqua', 'horned', 'venom'],
+    monsters: ['slime', 'aqua', 'wolf', 'horned', 'venom'],
     boss: 'forest_lord',
     prologue: true,
     villages: [],
@@ -63,7 +73,7 @@ export const REGIONS = [
     chapter: 1,
     name: 'Verdant Meadows',
     blurb: 'Where you woke up. Gentle hills, gentle slimes — mostly.',
-    monsters: ['slime', 'slime', 'aqua', 'horned', 'ogre'],
+    monsters: ['slime', 'slime', 'aqua', 'wolf', 'goblin', 'horned', 'ogre'],
     boss: 'king_slime',
     villages: [
       {
@@ -111,7 +121,7 @@ export const REGIONS = [
     chapter: 2,
     name: 'Whispering Jungle',
     blurb: 'Thick canopy, strange spores, and something with too many heads.',
-    monsters: ['venom', 'venom', 'spore', 'aqua', 'ogre'],
+    monsters: ['venom', 'spore', 'bat', 'goblin', 'aqua', 'ogre'],
     boss: 'hydra',
     villages: [
       {
@@ -146,7 +156,7 @@ export const REGIONS = [
     chapter: 3,
     name: 'Sunscar Dunes',
     blurb: 'Endless sand, a lost caravan, and a wyrm beneath it all.',
-    monsters: ['sand', 'sand', 'cactus', 'horned', 'ogre'],
+    monsters: ['sand', 'cactus', 'golem', 'golem', 'horned', 'ogre'],
     boss: 'wyrm',
     villages: [
       {
@@ -181,7 +191,7 @@ export const REGIONS = [
     chapter: 4,
     name: 'Frostveil Peaks',
     blurb: 'A frozen kingdom under siege by the Demon Lord’s vanguard.',
-    monsters: ['frost', 'frost', 'yeti', 'sand'],
+    monsters: ['frost', 'ice_wolf', 'ice_wolf', 'yeti', 'ice_golem'],
     boss: 'titan',
     villages: [
       {
@@ -216,7 +226,7 @@ export const REGIONS = [
     chapter: 5,
     name: 'Demon Lord’s Domain',
     blurb: 'Ash, fire, and the throne of the one who brought you here.',
-    monsters: ['magma', 'magma', 'imp', 'yeti'],
+    monsters: ['magma', 'hellhound', 'fire_bat', 'imp', 'yeti'],
     boss: 'demon_lord',
     villages: [
       {

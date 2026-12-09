@@ -112,8 +112,263 @@ function buildOgre(def) {
   return { group, body, skin, baseColor: new THREE.Color(def.color), shadow, limbs: { armL, armR, legL, legR } }
 }
 
+const mesh = (g, m, x, y, z, parent) => {
+  const o = new THREE.Mesh(g, m)
+  o.position.set(x, y, z)
+  o.castShadow = true
+  parent.add(o)
+  return o
+}
+const pivotLimb = (parent, x, y, z, len, thick, mat) => {
+  const pivot = new THREE.Group()
+  pivot.position.set(x, y, z)
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(thick, len, 3, 8), mat)
+  m.position.y = -len / 2 - thick * 0.5
+  m.castShadow = true
+  pivot.add(m)
+  parent.add(pivot)
+  return pivot
+}
+const eyes = (parent, def, x, y, z, size = 0.5, glow = false) => {
+  for (const s of [-1, 1]) {
+    const eye = mesh(geo.eye, glow ? mats.bossPupil : mats.eye, s * x, y, z, parent)
+    eye.scale.setScalar(size)
+    if (glow) continue
+    const pupil = new THREE.Mesh(geo.pupil, def.boss ? mats.bossPupil : mats.pupil)
+    pupil.position.z = 0.1
+    eye.add(pupil)
+  }
+}
+const shadowOf = (group, s) => {
+  const shadow = new THREE.Mesh(geo.shadow, mats.shadow)
+  shadow.position.y = 0.03
+  shadow.scale.setScalar(s)
+  group.add(shadow)
+  return shadow
+}
+
+/** A wolf: four legs, a pointed snout, ears and a bushy tail. It trots and pounces. */
+function buildWolf(def) {
+  const group = new THREE.Group()
+  const body = new THREE.Group()
+  group.add(body)
+  const skin = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.8, emissive: def.glow ? def.color : 0x000000, emissiveIntensity: def.glow ? 0.4 : 0 })
+  const belly = new THREE.MeshStandardMaterial({ color: new THREE.Color(def.color).lerp(new THREE.Color(0xffffff), 0.45), roughness: 0.85 })
+  const torso = mesh(new THREE.CapsuleGeometry(0.32, 0.8, 4, 10), skin, 0, 0.75, 0, body)
+  torso.rotation.x = Math.PI / 2
+  mesh(new THREE.SphereGeometry(0.3, 10, 8), belly, 0, 0.88, 0.42, body).scale.set(1, 1, 0.8)
+  const head = new THREE.Group()
+  head.position.set(0, 1.05, 0.72)
+  body.add(head)
+  mesh(new THREE.SphereGeometry(0.27, 12, 10), skin, 0, 0, 0, head)
+  const snout = mesh(new THREE.ConeGeometry(0.15, 0.36, 8), belly, 0, -0.06, 0.3, head)
+  snout.rotation.x = Math.PI / 2
+  mesh(new THREE.SphereGeometry(0.05, 6, 4), mats.pupil, 0, -0.04, 0.48, head)
+  for (const s of [-1, 1]) {
+    const ear = mesh(new THREE.ConeGeometry(0.08, 0.24, 4), skin, s * 0.14, 0.25, -0.04, head)
+    ear.rotation.z = -s * 0.25
+  }
+  eyes(head, def, 0.1, 0.06, 0.22, 0.42, Boolean(def.boss))
+  const tail = mesh(new THREE.ConeGeometry(0.12, 0.6, 8), skin, 0, 0.92, -0.72, body)
+  tail.rotation.x = -2.2
+  const legs = {}
+  for (const [k, x, z] of [['armL', -0.2, 0.38], ['armR', 0.2, 0.38], ['legL', -0.2, -0.38], ['legR', 0.2, -0.38]]) legs[k] = pivotLimb(body, x, 0.62, z, 0.36, 0.08, skin)
+  if (def.crown) mesh(geo.crownBand, mats.gold, 0, 1.3, 0.7, body).scale.setScalar(0.5)
+  const shadow = shadowOf(group, 0.8)
+  group.scale.setScalar(def.size)
+  return { group, body, skin, baseColor: new THREE.Color(def.color), shadow, limbs: { ...legs, quad: true }, tail }
+}
+
+/** A bat: a round furry body between two big membrane wings. It flies, so it never hops. */
+function buildBat(def) {
+  const group = new THREE.Group()
+  const body = new THREE.Group()
+  group.add(body)
+  const skin = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.7, emissive: def.glow ? def.color : 0x000000, emissiveIntensity: def.glow ? 0.5 : 0 })
+  const membrane = new THREE.MeshStandardMaterial({ color: new THREE.Color(def.color).multiplyScalar(0.6), roughness: 0.6, side: THREE.DoubleSide })
+  mesh(new THREE.SphereGeometry(0.42, 14, 10), skin, 0, 1.4, 0, body)
+  for (const s of [-1, 1]) {
+    const ear = mesh(new THREE.ConeGeometry(0.1, 0.3, 4), skin, s * 0.2, 1.82, 0, body)
+    ear.rotation.z = -s * 0.3
+    const fang = mesh(new THREE.ConeGeometry(0.03, 0.1, 4), mats.horn, s * 0.07, 1.22, 0.36, body)
+    fang.rotation.x = Math.PI
+  }
+  eyes(body, def, 0.15, 1.48, 0.36, 0.55, true)
+  const wings = []
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(s * 0.35, 1.45, 0)
+    const shape = new THREE.Shape()
+    shape.moveTo(0, 0)
+    shape.lineTo(1.1, 0.35)
+    shape.lineTo(1.0, -0.1)
+    shape.lineTo(0.75, -0.05)
+    shape.lineTo(0.62, -0.32)
+    shape.lineTo(0.4, -0.18)
+    shape.lineTo(0.22, -0.4)
+    shape.lineTo(0, -0.2)
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(shape), membrane)
+    w.rotation.x = -Math.PI / 2
+    w.scale.x = s
+    pivot.add(w)
+    body.add(pivot)
+    wings.push(pivot)
+  }
+  const shadow = shadowOf(group, 0.6)
+  group.scale.setScalar(def.size)
+  return { group, body, skin, baseColor: new THREE.Color(def.color), shadow, wings, flyer: true }
+}
+
+/** A rock golem: stacked boulders with a glowing core and heavy fists. */
+function buildGolem(def) {
+  const group = new THREE.Group()
+  const body = new THREE.Group()
+  group.add(body)
+  const skin = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.95, flatShading: true })
+  const core = new THREE.MeshStandardMaterial({ color: def.core ?? 0x6ae8ff, emissive: def.core ?? 0x6ae8ff, emissiveIntensity: 1.4 })
+  const rock = (r) => new THREE.DodecahedronGeometry(r, 0)
+  mesh(rock(0.62), skin, 0, 1.3, 0, body).scale.set(1.2, 1, 0.9)
+  mesh(rock(0.38), skin, 0, 0.75, 0, body)
+  mesh(new THREE.OctahedronGeometry(0.16), core, 0, 1.35, 0.55, body)
+  const head = mesh(rock(0.3), skin, 0, 2.05, 0.1, body)
+  head.rotation.y = 0.4
+  eyes(body, def, 0.12, 2.08, 0.36, 0.45, true)
+  const limb = (x, y, len, thick) => {
+    const p = new THREE.Group()
+    p.position.set(x, y, 0)
+    for (let i = 0; i < 3; i++) mesh(rock(thick), skin, 0, -i * (len / 3) - thick, 0, p)
+    body.add(p)
+    return p
+  }
+  const armL = limb(-0.9, 1.6, 1.1, 0.24)
+  const armR = limb(0.9, 1.6, 1.1, 0.24)
+  mesh(rock(0.3), skin, 0, -1.2, 0, armL)
+  mesh(rock(0.3), skin, 0, -1.2, 0, armR)
+  const legL = limb(-0.32, 0.62, 0.5, 0.2)
+  const legR = limb(0.32, 0.62, 0.5, 0.2)
+  if (def.crown) mesh(geo.crownBand, mats.gold, 0, 2.3, 0.1, body).scale.setScalar(0.55)
+  const shadow = shadowOf(group, 0.9)
+  group.scale.setScalar(def.size)
+  return { group, body, skin, baseColor: new THREE.Color(def.color), shadow, limbs: { armL, armR, legL, legR, punch: true } }
+}
+
+/** A hydra: a squat scaled body with three swaying serpent necks. */
+function buildHydra(def) {
+  const group = new THREE.Group()
+  const body = new THREE.Group()
+  group.add(body)
+  const skin = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.45, emissive: def.glow ? def.color : 0x000000, emissiveIntensity: def.glow ? 0.4 : 0 })
+  const belly = new THREE.MeshStandardMaterial({ color: new THREE.Color(def.color).lerp(new THREE.Color(0xf0e0a0), 0.5), roughness: 0.6 })
+  mesh(new THREE.SphereGeometry(0.8, 16, 12), skin, 0, 0.75, 0, body).scale.set(1, 0.75, 1.15)
+  mesh(new THREE.SphereGeometry(0.6, 12, 10), belly, 0, 0.65, 0.35, body).scale.set(1, 0.7, 0.8)
+  const tail = mesh(new THREE.ConeGeometry(0.3, 1.2, 8), skin, 0, 0.6, -1.1, body)
+  tail.rotation.x = -1.7
+  for (let i = 0; i < 5; i++) mesh(geo.spike, mats.horn, 0, 1.3 - i * 0.05, 0.2 - i * 0.3, body)
+  const necks = []
+  for (const [a, tilt] of [[-0.6, 0.25], [0, 0], [0.6, -0.25]]) {
+    const n = new THREE.Group()
+    n.position.set(Math.sin(a) * 0.5, 1.0, 0.5)
+    n.rotation.set(-0.35, 0, tilt)
+    const neck = mesh(new THREE.CapsuleGeometry(0.16, 1.0, 4, 8), skin, 0, 0.6, 0, n)
+    neck.rotation.x = 0.1
+    const head = new THREE.Group()
+    head.position.set(0, 1.25, 0.12)
+    n.add(head)
+    mesh(new THREE.SphereGeometry(0.24, 12, 8), skin, 0, 0, 0, head).scale.set(1, 0.8, 1.3)
+    const jaw = mesh(new THREE.ConeGeometry(0.16, 0.3, 8), belly, 0, -0.06, 0.32, head)
+    jaw.rotation.x = Math.PI / 2
+    eyes(head, def, 0.12, 0.1, 0.18, 0.4, true)
+    if (def.horns) for (const s of [-1, 1]) {
+      const h = mesh(geo.horn, mats.horn, s * 0.12, 0.2, -0.1, head)
+      h.rotation.x = -0.8
+      h.scale.setScalar(0.6)
+    }
+    body.add(n)
+    necks.push(n)
+  }
+  const shadow = shadowOf(group, 1.1)
+  group.scale.setScalar(def.size)
+  return { group, body, skin, baseColor: new THREE.Color(def.color), shadow, necks }
+}
+
+/** A demon: a towering horned figure in a dark cape, with bat wings and a burning sword. */
+function buildDemon(def) {
+  const group = new THREE.Group()
+  const body = new THREE.Group()
+  group.add(body)
+  const skin = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, emissive: 0x3a0a2a, emissiveIntensity: 0.6 })
+  const armor = new THREE.MeshStandardMaterial({ color: 0x1a1420, metalness: 0.6, roughness: 0.35 })
+  const cape = new THREE.MeshStandardMaterial({ color: 0x6a0a1a, roughness: 0.7, side: THREE.DoubleSide })
+  const fire = new THREE.MeshStandardMaterial({ color: 0xff5a2a, emissive: 0xff3a1a, emissiveIntensity: 2 })
+  mesh(new THREE.CapsuleGeometry(0.4, 0.6, 4, 10), armor, 0, 1.35, 0, body).scale.set(1.15, 1, 0.8)
+  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.22, 10, 8), armor, s * 0.5, 1.75, 0, body).scale.set(1.2, 0.7, 1)
+  mesh(new THREE.SphereGeometry(0.26, 14, 10), skin, 0, 2.15, 0.04, body)
+  eyes(body, def, 0.09, 2.18, 0.24, 0.35, true)
+  for (const s of [-1, 1]) {
+    const h = mesh(new THREE.ConeGeometry(0.07, 0.55, 8), mats.horn, s * 0.18, 2.42, -0.02, body)
+    h.rotation.z = -s * 0.7
+    h.rotation.x = -0.3
+  }
+  const capeMesh = mesh(new THREE.PlaneGeometry(1.2, 1.7, 1, 4), cape, 0, 1.05, -0.36, body)
+  capeMesh.rotation.x = 0.12
+  const wings = []
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(s * 0.25, 1.8, -0.35)
+    const shape = new THREE.Shape()
+    shape.moveTo(0, 0)
+    shape.lineTo(1.6, 0.9)
+    shape.lineTo(1.5, 0.1)
+    shape.lineTo(1.1, 0.2)
+    shape.lineTo(0.95, -0.35)
+    shape.lineTo(0.55, -0.1)
+    shape.lineTo(0.3, -0.5)
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(shape), cape)
+    w.scale.x = s
+    w.rotation.y = s * 0.5
+    pivot.add(w)
+    body.add(pivot)
+    wings.push(pivot)
+  }
+  const armL = pivotLimb(body, -0.62, 1.7, 0, 0.6, 0.12, armor)
+  const armR = pivotLimb(body, 0.62, 1.7, 0, 0.6, 0.12, armor)
+  const legL = pivotLimb(body, -0.22, 0.82, 0, 0.5, 0.14, armor)
+  const legR = pivotLimb(body, 0.22, 0.82, 0, 0.5, 0.14, armor)
+  const sword = new THREE.Group()
+  sword.position.set(0, -0.95, 0.05)
+  sword.rotation.x = 1.2
+  mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), armor, 0, 0.05, 0, sword)
+  mesh(new THREE.BoxGeometry(0.4, 0.06, 0.1), armor, 0, 0.22, 0, sword)
+  mesh(new THREE.BoxGeometry(0.12, 1.3, 0.04), fire, 0, 0.9, 0, sword)
+  armR.add(sword)
+  if (def.crown) {
+    const c = mesh(geo.crownBand, mats.gold, 0, 2.38, 0.04, body)
+    c.scale.setScalar(0.55)
+  }
+  const shadow = shadowOf(group, 0.9)
+  group.scale.setScalar(def.size)
+  return { group, body, skin, baseColor: new THREE.Color(def.color), shadow, limbs: { armL, armR, legL, legR }, wings }
+}
+
+/** A goblin: a small green walker with big ears and a rusty dagger. */
+function buildGoblin(def) {
+  const g = buildOgre({ ...def, crown: false })
+  // Big pointed ears and a little hood make the ogre rig read as a goblin.
+  const ear = new THREE.ConeGeometry(0.09, 0.42, 5)
+  for (const s of [-1, 1]) {
+    const e = mesh(ear, g.skin, s * 0.34, 2.02, 0.02, g.body)
+    e.rotation.z = -s * 1.35
+  }
+  const hood = new THREE.MeshStandardMaterial({ color: def.hood ?? 0x5a3a6a, roughness: 0.9 })
+  mesh(new THREE.ConeGeometry(0.34, 0.5, 10, 1, true), hood, 0, 2.18, -0.04, g.body)
+  if (def.crown) mesh(geo.crownBand, mats.gold, 0, 2.2, 0.06, g.body).scale.setScalar(0.6)
+  return g
+}
+
+const SHAPES = { ogre: buildOgre, wolf: buildWolf, bat: buildBat, golem: buildGolem, hydra: buildHydra, demon: buildDemon, goblin: buildGoblin }
+
 export function buildMesh(def) {
-  if (def.shape === "ogre") return buildOgre(def)
+  if (SHAPES[def.shape]) return SHAPES[def.shape](def)
   const group = new THREE.Group()
   const body = new THREE.Group()
   group.add(body)
@@ -374,7 +629,7 @@ export class Monsters {
       m.hop += dt * (m.state === 'chase' ? 2.6 : 1.6) * (def.speed / 1.6)
       const phase = m.hop % 1
       // Walkers (ogres) stride; everything else hops, and only covers ground in the air.
-      const walker = Boolean(m.limbs)
+      const walker = Boolean(m.limbs || m.flyer || m.necks)
       const air = walker ? 0 : phase < 0.55 ? Math.sin((phase / 0.55) * Math.PI) : 0
       const move = def.speed * (m.state === 'chase' ? 1 : 0.6) * (walker ? 1 : air > 0 ? 1.7 : 0.15)
       let stepX = wantX * move * dt + m.knock.x * dt
@@ -419,24 +674,55 @@ export class Monsters {
       m.group.position.set(m.pos.x, ground + lift, m.pos.z)
       m.group.rotation.y = m.yaw
       m.shadow.position.y = 0.03 - lift / size
-      m.shadow.scale.setScalar(0.9 * (1 - air * 0.35))
+      if (!m.flyer && !m.limbs) m.shadow.scale.setScalar(0.9 * (1 - air * 0.35))
 
       // Squash on landing, stretch in the air, a lean forward on a lunge.
       const squash = phase >= 0.55 ? Math.sin(((phase - 0.55) / 0.45) * Math.PI) * 0.18 : -air * 0.1
       m.lunge = Math.max(0, m.lunge - dt)
       const s = size * m.spawnT
+      const t = m.hop * Math.PI * 2
+      if (m.wings) {
+        // Wings beat: fast for a bat, slow and menacing for the Demon Lord.
+        const beat = Math.sin(t * (m.flyer ? 3 : 0.8)) * (m.flyer ? 0.7 : 0.25)
+        m.wings[0].rotation.z = beat
+        m.wings[1].rotation.z = -beat
+      }
+      if (m.necks) {
+        // Three heads sway out of step, and all strike together on an attack.
+        const k = m.lunge > 0 ? Math.sin((1 - m.lunge / 0.35) * Math.PI) : 0
+        m.necks.forEach((n, i) => {
+          n.rotation.x = -0.35 + Math.sin(t * 0.7 + i * 2.1) * 0.12 + k * 0.9
+          n.rotation.y = Math.sin(t * 0.5 + i * 1.3) * 0.18
+        })
+      }
+      if (m.tail) m.tail.rotation.y = Math.sin(t * 2) * 0.4
       if (m.limbs) {
         // Stride with the legs, swing the free arm, and bring the club down on an attack.
         const moving = Math.hypot(wantX, wantZ) > 0.05
-        const sw = moving ? Math.sin(m.hop * Math.PI * 2) * 0.55 : 0
+        const sw = moving ? Math.sin(t) * 0.55 : 0
         const L = m.limbs
+        const k = m.lunge > 0 ? Math.sin((1 - m.lunge / 0.35) * Math.PI) : 0
         L.legL.rotation.x = sw
         L.legR.rotation.x = -sw
-        L.armL.rotation.x = -sw * 0.6
+        if (L.quad) {
+          // A trot: diagonal pairs together, and a pounce that rears up and drops.
+          L.armL.rotation.x = -sw
+          L.armR.rotation.x = sw
+          m.body.position.y = (moving ? Math.abs(Math.sin(t)) * 0.06 : 0) + k * 0.35
+          m.body.rotation.x = -k * 0.4
+        } else {
+          L.armL.rotation.x = L.punch && m.lunge > 0 ? -1.6 * k : -sw * 0.6
+          L.armR.rotation.x = m.lunge > 0 ? (L.punch ? -1.6 * k : -2.6 + k * 3.0) : sw * 0.4
+          m.body.position.y = moving ? Math.abs(Math.sin(t)) * 0.05 : 0
+          m.body.rotation.x = m.lunge > 0 ? k * 0.25 : 0
+        }
+      } else if (m.flyer) {
+        // Flyers bob in the air and dive on an attack.
         const k = m.lunge > 0 ? Math.sin((1 - m.lunge / 0.35) * Math.PI) : 0
-        L.armR.rotation.x = m.lunge > 0 ? -2.6 + k * 3.0 : sw * 0.4
-        m.body.position.y = moving ? Math.abs(Math.sin(m.hop * Math.PI * 2)) * 0.05 : 0
-        m.body.rotation.x = m.lunge > 0 ? k * 0.25 : 0
+        m.body.position.y = Math.sin(t * 1.5) * 0.15 - k * 0.6
+        m.body.rotation.x = k * 0.5
+      } else if (m.necks) {
+        m.body.scale.set(1, 1 + Math.sin(t) * 0.02, 1)
       } else {
         m.body.scale.set(1 + squash, 1 - squash, 1 + squash)
         m.body.rotation.x = m.lunge > 0 ? Math.sin((m.lunge / 0.35) * Math.PI) * 0.5 : 0
@@ -447,7 +733,7 @@ export class Monsters {
       if (m.flash > 0) m.skin.color.setRGB(1, 1, 1)
       else m.skin.color.copy(m.baseColor)
       // A walker's stride is slower than a slime's bounce.
-      if (m.limbs) m.hop -= dt * (m.state === 'chase' ? 2.6 : 1.6) * (def.speed / 1.6) * 0.45
+      if (walker) m.hop -= dt * (m.state === 'chase' ? 2.6 : 1.6) * (def.speed / 1.6) * 0.45
     }
 
     for (let i = this.warnings.length - 1; i >= 0; i--) {

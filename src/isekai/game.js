@@ -30,6 +30,8 @@ import { raceOf, PET_ID } from './world.js'
 import { WORLD_RADIUS } from './realm.js'
 import { lookOf, EXPR } from './people.js'
 import { ScenePlayer } from './scenes.js'
+import { futonsOf } from './interiors.js'
+import { Music } from './music.js'
 import { Episodes, episodeByWhen } from './episodes.js'
 
 /**
@@ -96,6 +98,9 @@ export class Game {
     this.scenes = new ScenePlayer(this, (key) => this.castName(key))
     this.episodes = new Episodes(this, this.scenes, save, persist)
     this.people = this.colony.astronauts.decor || null
+    // The soundtrack, following wherever you are and whatever you are doing.
+    this.music = new Music(ctx.ambience, () => save.settings.music !== false && this.settings.get('sound') !== false)
+    this._musicT = 0
     this.heroSuit = [0x1f2a48, 0x2a3e78, 0x5a4aa8, 0x2a8a70, 0xd8a838][RACES.indexOf(raceOf())] || 0x3b6fe0
   }
 
@@ -258,20 +263,48 @@ export class Game {
     dt = Math.min(dt, 0.05)
     this._bindHero()
     const hero = this.hero
-    if (hero) {
+    if (hero && this.sleeping) {
+      // Everyone stays in bed: no steering, no following.
+      this.control.x = this.control.z = 0
+      for (const p of this.partners.values()) if (p.control) p.control.x = p.control.z = 0
+      for (const b of this.sleeping) {
+        b.agent.pos.set(b.x, b.y, b.z)
+        b.agent.yaw = b.agent.targetYaw = 0
+      }
+      this._camera()
+    } else if (hero) {
       this._steer(dt)
       this._camera()
       this._regen(dt)
       this._partners(dt)
       this._world(dt)
     }
+    this._roomLights()
     this.monsters.update(dt, this._targets(), (m, dmg, t) => this._monsterHit(m, dmg, t), (x, z, r, dmg) => this._slam(x, z, r, dmg))
     this.fx.update(dt, elapsed)
     if (!this.paused) this.story.update(dt, elapsed)
     realm.update(dt, elapsed, this.colony.sky?.nightFactor ?? 0)
+    this._music(dt)
     for (const k of Object.keys(this.cd)) this.cd[k] = Math.max(0, this.cd[k] - dt)
     if (this.held.has('attack') && !this.ui.blocked && !this.ui.dialogOpen) this.attack()
     this._hud()
+  }
+
+  /** Pick the theme for the moment: a cutscene, a boss, a dungeon, indoors, a village, the woods. */
+  _music(dt) {
+    this._musicT -= dt
+    if (this._musicT > 0) return
+    this._musicT = 0.5
+    const h = this.hero?.pos
+    let theme = 'field'
+    if (this.scenes?.playing) theme = 'scene'
+    else if (this.monsters.list.some((m) => m.boss && m.state !== 'dead' && h && Math.hypot(m.pos.x - h.x, m.pos.z - h.z) < 40)) theme = 'battle'
+    else if (runtime.dungeon) theme = 'dungeon'
+    else if (this.interior) theme = 'interior'
+    else if (h && realm.villageAt?.(h.x, h.z)) theme = (this.colony.sky?.nightFactor ?? 0) > 0.6 ? 'night' : 'village'
+    else if (region().id === 'forest' || (h && realm.forestAt(h.x, h.z))) theme = 'forest'
+    else if ((this.colony.sky?.nightFactor ?? 0) > 0.6) theme = 'night'
+    this.music.play(theme)
   }
 
   _bindHero() {
@@ -663,7 +696,36 @@ export class Game {
     this.rig.desiredTarget.copy(this.rig.target)
   }
 
-  /** A night's sleep: free at home, twenty gold at the inn. */
+  /**
+   * Rooms are lit from inside — a warm lamp over the room and a soft light that follows the
+   * hero — so nobody vanishes into a dark corner, whatever the time of day outside.
+   */
+  _roomLights() {
+    const room = this.interior
+    if (!room) {
+      if (this._lights) this._lights.visible = false
+      return
+    }
+    if (!this._lights) {
+      const g = new THREE.Group()
+      g.add(new THREE.AmbientLight(0xfff0dc, 0.9))
+      const lamp = new THREE.PointLight(0xffd8a0, 1.6, 0, 0)
+      lamp.position.set(0, 5, 0)
+      g.add(lamp)
+      this._heroLight = new THREE.PointLight(0xfff4e0, 1.4, 7, 1)
+      this.engine.scene.add(this._heroLight)
+      this._lights = g
+      this.engine.scene.add(g)
+    }
+    this._lights.visible = true
+    this._lights.position.set(room.x, room.y, room.z)
+    const h = this.hero?.pos
+    if (h) this._heroLight.position.set(h.x, h.y + 2.6, h.z + 1.2)
+    this._heroLight.visible = true
+    if (!this.interior) this._heroLight.visible = false
+  }
+
+  /** A night's sleep: free at home, twenty gold at the inn. The whole party turns in. */
   async sleep() {
     const room = this.interior
     if (room.kind === 'inn') {
@@ -672,14 +734,44 @@ export class Game {
     }
     this.paused = true
     await this.ui.fade(true)
+    // Into bed: you in the bed, your party on futons beside it.
+    const spots = futonsOf(room)
+    const beds = [{ agent: this.hero, x: room.bed.x, y: room.y + room.loft.h, z: room.bed.z + 0.55, lift: 0.62 }]
+    let k = 0
+    for (const p of this.partners.values()) {
+      const f = spots[k++]
+      if (p.agent && f) beds.push({ agent: p.agent, x: f.x, y: f.y, z: f.z + 0.55, lift: f.lift })
+    }
+    for (const b of beds) {
+      b.agent.lie = 1
+      b.agent.lift = b.lift
+      this.people?.express(b.agent.id, EXPR.blink, 6)
+    }
+    this.sleeping = beds
+    const keep = { dist: this.dist, polar: this.polar }
+    this.dist = Math.min(this.dist, 9)
+    this.settings.set('timeOfDay', 0.95)
+    await this.ui.fade(false)
+    this.ui.toast('Z z z …')
+    await new Promise((r) => setTimeout(r, 2600))
+    await this.ui.fade(true)
     const s = heroStats()
     save.hero.hp = s.maxHp
     save.hero.mp = s.maxMp
     for (const p of this.partners.values()) p.hp = p.maxHp
-    // Morning comes.
+    // Morning comes: everyone up and standing by their bed.
+    for (const b of beds) {
+      b.agent.lie = 0
+      b.agent.lift = 0
+      b.agent.pos.set(b.x + (b === beds[0] ? -1.1 : 0), b.y, b.z + 1.0)
+      b.agent.groundAt = null
+      b.agent.groundY = null
+    }
+    this.sleeping = null
+    this.dist = keep.dist
     this.settings.set('timeOfDay', 0.3)
     persist(true)
-    await new Promise((r) => setTimeout(r, 900))
+    await new Promise((r) => setTimeout(r, 600))
     this.paused = false
     await this.ui.fade(false)
     this.ui.banner('Good morning!', 'HP and MP fully restored · game saved')
