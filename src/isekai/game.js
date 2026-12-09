@@ -117,6 +117,12 @@ export class Game {
       persist(true)
       this.paused = false
     }
+    // Closed while lying on the ground: you would have got up again at camp, so you do.
+    if (!(save.hero.hp > 0)) {
+      const s = heroStats()
+      save.hero.hp = s.maxHp
+      save.hero.mp = s.maxMp
+    }
     this._syncPlanet()
     await this.poll()
     // The hero walks down the ramp alone; once out, the rest of the world fills in.
@@ -1229,9 +1235,11 @@ export class Game {
         if (s) this.monsters.spawn(kind, s.x, s.z, { tier: def.tier })
       }
     } else if (!run.bossOut) {
+      const s = this._freeSpot(hero, 9, 14, false) || this._freeSpot({ x: 0, z: 0 }, 5, 20, false) || this._freeSpot(hero, 2, 30, false)
+      // No room for the guardian this time: try again shortly, rather than clearing for free.
+      if (!s) return
       run.bossOut = true
-      const s = this._freeSpot(hero, 9, 14, false) || this._freeSpot({ x: 0, z: 0 }, 5, 20, false)
-      if (s) this.monsters.spawn(def.boss, s.x, s.z, { tier: def.bossTier })
+      this.monsters.spawn(def.boss, s.x, s.z, { tier: def.bossTier })
       this.ui.banner('Dungeon Guardian', MONSTERS[def.boss].name)
       this.rig.shake(0.8)
     } else {
