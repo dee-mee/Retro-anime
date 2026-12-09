@@ -1,3 +1,6 @@
+import { drawPortrait, portraitCanvas } from './portraits.js'
+import { voiceOf } from './voices.js'
+import { EXPR } from './people.js'
 import './isekai.css'
 import { emblemSVG } from './logo.js'
 
@@ -19,6 +22,7 @@ const MENU = [
   { id: 'party', icon: '\u{1F465}', title: 'Party' },
   { id: 'base', icon: '\u{1F3E0}', title: 'Base' },
   { id: 'map', icon: '\u{1F5FA}', title: 'World map' },
+  { id: 'season', icon: '\u{1F3AC}', title: 'Season 1 — episodes' },
   { id: 'settings', icon: '⚙', title: 'Settings' },
 ]
 
@@ -44,6 +48,15 @@ const KEYS = {
   KeyP: 'menu:party',
   KeyB: 'menu:base',
   KeyO: 'menu:quests',
+}
+
+/** A face to go with a line, from how it is written. */
+function moodOf(text) {
+  if (/[!！]{2}|\?!|!\?/.test(text)) return 'surprised'
+  if (/sorry|please|help|cursed|curse|sad|alone|lost|\.\.\.$|…$/i.test(text)) return 'sad'
+  if (/thank|welcome|haha|hehe|great|wonderful|saved|~/i.test(text)) return 'happy'
+  if (/!/.test(text)) return 'determined'
+  return 'talk'
 }
 
 export class UI {
@@ -91,7 +104,7 @@ export class UI {
       <div class="ik-toasts"></div>
       <div class="ik-system"></div>
       <div class="ik-episode"><div class="band"></div><div class="no"></div><div class="ttl"></div></div>
-      <div class="ik-dialog ik-panel"><div class="nm"></div><div class="tx"></div><div class="ch"></div></div>
+      <div class="ik-dialog ik-panel"><div class="pt"></div><div class="nm"></div><div class="tx"></div><div class="ch"></div></div>
       <div class="ik-modal"><div class="ik-w"><button type="button" class="x">✕</button><h3></h3><div class="body"></div></div></div>
       <div class="ik-intro"></div>
       <div class="ik-fade"></div>
@@ -110,7 +123,7 @@ export class UI {
   // ── input ───────────────────────────────────────────────────────────────────────────
 
   get blocked() {
-    return this.$('.ik-modal').classList.contains('on') || this.$('.ik-intro').classList.contains('on')
+    return this.$('.ik-modal').classList.contains('on') || this.$('.ik-intro').classList.contains('on') || Boolean(this.game.scenes?.playing)
   }
 
   _bindTouch() {
@@ -449,19 +462,34 @@ export class UI {
   // ── dialogue ────────────────────────────────────────────────────────────────────────
 
   /** Show a line of dialogue. `choices` are `{ label, primary?, disabled?, fn }`. */
-  dialog({ name, role = '', text, choices = [{ label: 'Bye', fn: () => {} }] }) {
+  dialog({ name, role = '', text, who = null, expr = null, id = null, choices = [{ label: 'Bye', fn: () => {} }] }) {
     const d = this.$('.ik-dialog')
     d.querySelector('.nm').innerHTML = `${esc(name)}${role ? `<small>${esc(role)}</small>` : ''}`
+    // The speaker's portrait, in the same look as their 3D self; none for narration.
+    const pt = d.querySelector('.pt')
+    d.classList.toggle('with-portrait', Boolean(who))
+    if (who) {
+      let canvas = pt.querySelector('canvas')
+      if (!canvas) pt.appendChild((canvas = portraitCanvas(150, 180)))
+      const mood = expr || moodOf(text)
+      drawPortrait(canvas, who, mood)
+      // And their face in the world takes the same mood while they talk.
+      if (id) this.game.people?.express(id, EXPR[mood] ?? EXPR.talk, Math.min(6, 1 + text.length / 30))
+    }
+    const voice = who ? voiceOf(who) : null
     const tx = d.querySelector('.tx')
     clearInterval(this._typer)
-    // Typewriter, the way every JRPG has ever done it. A tap on the text finishes it.
+    // Typewriter, the way every JRPG has ever done it, in the speaker's voice. A tap on the
+    // text finishes it.
     let i = 0
     tx.textContent = ''
     this._typer = setInterval(() => {
       i += 2
       tx.textContent = text.slice(0, i)
+      const ch = text[i - 1]
+      if (voice && ch && /[\p{L}]/u.test(ch) && i % 4 === 0) this.game.sfx.voice(voice, ch)
       if (i >= text.length) clearInterval(this._typer)
-    }, 16)
+    }, 22)
     tx.onclick = () => {
       clearInterval(this._typer)
       tx.textContent = text
@@ -555,6 +583,11 @@ export class UI {
         box.querySelector('button').addEventListener('click', go)
       }
       const story = (name) => {
+        if (!lines.length) {
+          box.classList.remove('on')
+          box.innerHTML = ''
+          return resolve(name)
+        }
         let i = 0
         box.innerHTML = `<div><div class="line"></div><div class="hint">tap to continue</div></div><button type="button" class="skip">Skip ▸▸</button>`
         const line = box.querySelector('.line')

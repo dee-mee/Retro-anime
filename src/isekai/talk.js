@@ -1,3 +1,4 @@
+import { episodeByWhen } from './episodes.js'
 import { ITEMS, MONSTERS, REGIONS, REGION_BY_ID, STORY } from './data.js'
 import {
   addGuildPoints,
@@ -39,10 +40,19 @@ const GENERIC = [
   'They say the guild has a dungeon gate open to strong adventurers.',
 ]
 
+/** Class 2-B, as met again in the meadows. */
+const CLASSMATES = new Set(['hikaru', 'ayane', 'daigo'])
+
 export function talk(game, npc) {
   const ui = game.ui
   const r = REGION_BY_ID[npc.region]
-  const say = (text, choices) => ui.dialog({ name: npc.name, role: npc.role, text: text.replaceAll('{name}', save.name), choices })
+  const say = (text, choices) => ui.dialog({ name: npc.name, role: npc.role, who: npc.key, id: npc.id, text: text.replaceAll('{name}', save.name), choices })
+
+  // The first time you walk up to one of your old classmates: Episode 6.
+  if (CLASSMATES.has(npc.key) && !game.episodes.seen(6)) {
+    game.episodes.reach('meet-classmates')
+    return
+  }
 
   // The guild first: nobody gets work without a card.
   if (npc.guild && !save.guild.registered) return registration(game, npc, say)
@@ -87,6 +97,7 @@ export function talk(game, npc) {
           game.sfx.quest()
           ui.banner(`${npc.name} joined!`, `${p.cls} · ${inParty(npc.id) ? 'now in your party' : `party full (${partySlots()} slots) — waiting at your base`}`)
           game.refresh()
+          if (npc.key === 'ayane') setTimeout(() => game.episodes.reach('recruit:ayane'), 1800)
         },
       },
       { label: 'Not yet' },
@@ -250,8 +261,12 @@ function clearRegion(game, r) {
   setTimeout(() => {
     game.ui.banner(`Chapter ${r.chapter} Clear!`, next ? `${next.name} unlocked — use the Travel Gate` : '')
     game.sfx.levelUp()
-    const story = STORY[r.id]?.clear
-    if (story) setTimeout(() => game.narrate(story), 2600)
+    // A region whose clearing is an episode of its own plays it; the rest get a line.
+    if (episodeByWhen(`clear:${r.id}`) && !game.episodes.seen(episodeByWhen(`clear:${r.id}`).no)) setTimeout(() => game.episodes.reach(`clear:${r.id}`), 2600)
+    else {
+      const story = STORY[r.id]?.clear
+      if (story) setTimeout(() => game.narrate(story), 2600)
+    }
   }, 3000)
 }
 

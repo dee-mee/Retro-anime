@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { bendPoint } from '../core/curve.js'
-import { DUNGEONS, GAME_TITLE, INTRO, ITEMS, MONSTERS, REGION_BY_ID, REGIONS, SKILLS, STORY } from './data.js'
+import { DUNGEONS, GAME_TITLE, ITEMS, MONSTERS, REGION_BY_ID, REGIONS, SKILLS, STORY } from './data.js'
 import {
   HERO_ID,
   activeQuests,
@@ -28,6 +28,9 @@ import { Story } from './story.js'
 import { RACES } from './data.js'
 import { raceOf, PET_ID } from './world.js'
 import { WORLD_RADIUS } from './realm.js'
+import { lookOf, EXPR } from './people.js'
+import { ScenePlayer } from './scenes.js'
+import { Episodes, episodeByWhen } from './episodes.js'
 
 /**
  * The game on top of the colony. The colony keeps drawing what it always drew — terrain,
@@ -89,7 +92,11 @@ export class Game {
     /** The room the hero is standing in, if any. */
     this.interior = null
     this.story = new Story(this)
-    this.heroSuit = [0x3b6fe0, 0x4a7af0, 0x7a6af0, 0x3ac8a0, 0xffc84a][RACES.indexOf(raceOf())] || 0x3b6fe0
+    // Season 1: the anime's episodes, played as cutscenes when the story reaches them.
+    this.scenes = new ScenePlayer(this, (key) => this.castName(key))
+    this.episodes = new Episodes(this, this.scenes, save, persist)
+    this.people = this.colony.astronauts.decor || null
+    this.heroSuit = [0x1f2a48, 0x2a3e78, 0x5a4aa8, 0x2a8a70, 0xd8a838][RACES.indexOf(raceOf())] || 0x3b6fe0
   }
 
   // ── boot ────────────────────────────────────────────────────────────────────────────
@@ -111,10 +118,13 @@ export class Game {
 
     if (!save.started) {
       this.paused = true
-      const name = await this.ui.intro(INTRO, GAME_TITLE, save.name)
+      // The title card and the name; the opening itself is Episode 1.
+      const name = await this.ui.intro([], GAME_TITLE, save.name)
       save.name = name
       save.started = true
+      ;(save.story.forest ||= {}).arrive = true
       persist(true)
+      await this.episodes.reach('start')
       this.paused = false
     }
     // Closed while lying on the ground: you would have got up again at camp, so you do.
@@ -156,14 +166,28 @@ export class Game {
   _arrive() {
     const r = region()
     this.ui.setRegion(r.chapter ? `Ch.${r.chapter} · ${r.name}` : `Prologue · ${r.name}`)
-    // An episode card, the way an old anime opens each week.
-    this.ui.episode(r.chapter ? `Episode ${r.chapter + 1}` : `Episode 1`, r.name)
     const seen = (save.story[r.id] ||= {})
+    // The first time here, the region's own episode, if the season has one.
+    const ep = episodeByWhen(`arrive:${r.id}`)
+    if (ep && !this.episodes.seen(ep.no)) {
+      seen.arrive = true
+      persist()
+      setTimeout(() => this.episodes.reach(`arrive:${r.id}`), 600)
+      return
+    }
+    // Otherwise a chapter card, the way an old anime opens each week.
+    this.ui.episode(r.chapter ? `Chapter ${r.chapter}` : 'Prologue', r.name)
     if (!seen.arrive && STORY[r.id]) {
       seen.arrive = true
       persist()
       setTimeout(() => this.narrate(STORY[r.id].arrive), 3400)
     }
+  }
+
+  /** The display name of a cast member, by key: a villager's name from the world. */
+  castName(key) {
+    for (const r of REGIONS) for (const v of r.villages) for (const n of v.npcs) if (n.key === key) return n.name
+    return key[0].toUpperCase() + key.slice(1)
   }
 
   narrate(text, then) {
@@ -1025,8 +1049,9 @@ export class Game {
       agent.control = p.control
       // Fighters carry swords, casters staves.
       agent.tool = p.def.ranged || p.def.healer ? (p.def.cls === 'Archer' ? null : 'staff') : 'sword'
-      if (agent.suit !== p.def.color) {
-        agent.suit = p.def.color
+      const tone = lookOf(agent.id).top ?? p.def.color
+      if (agent.suit !== tone) {
+        agent.suit = tone
         agent.colorDirty = true
       }
       p.maxHp = Math.round(hs.maxHp * (p.def.tank ? 1.3 : 0.8))

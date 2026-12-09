@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FRUITS, PET_STAGES, REGIONS, RACES, SKILLS, STORY } from './data.js'
+import { FRUITS, PET_STAGES, REGIONS, RACES, SKILLS } from './data.js'
 import { HERO_ID, heroStats, persist, raceOf, region, runtime, save } from './world.js'
 import { buildMesh } from './monsters.js'
 import { realm } from './index.js'
@@ -183,7 +183,7 @@ export class Story {
       if (after !== before) this.evolve(before, after)
       if (save.prologue.step === 'fruit') {
         save.prologue.step = 'beast'
-        setTimeout(() => this.game.narrate('Heat floods through you. Your heartbeat thunders, then settles — stronger, slower, <em>different</em>. Somewhere nearby, something whimpers. It sounds hungry too.'.replace(/<\/?em>/g, '')), 2600)
+        setTimeout(() => this.game.episodes.reach('fruit'), 2400)
       }
     } else {
       save.bonus[def.stat] += def.amount
@@ -216,7 +216,7 @@ export class Story {
     if (RACES.indexOf(after) >= 2) ui.system('Title acquired: 『One Who Left Humanity Behind』')
     ui.system('Warning: your stats are no longer within normal human parameters.')
     // The hero glows a little more with every step away from human.
-    const tint = [0x3b6fe0, 0x4a7af0, 0x7a6af0, 0x3ac8a0, 0xffc84a][RACES.indexOf(after)] || 0x3b6fe0
+    const tint = [0x1f2a48, 0x2a3e78, 0x5a4aa8, 0x2a8a70, 0xd8a838][RACES.indexOf(after)] || 0x3b6fe0
     this.game.heroSuit = tint
     this.game.hero.suit = tint
     this.game.hero.colorDirty = true
@@ -315,7 +315,7 @@ export class Story {
             if (save.prologue.step === 'beast') {
               save.prologue.step = 'boss'
               persist()
-              setTimeout(() => this.game.narrate(`${name} presses against your leg and growls at the trees. The ground shakes. Something huge has noticed the light of the fruit — and you.`), 2600)
+              setTimeout(() => this.game.episodes.reach('tamed'), 2400)
             }
           })
         },
@@ -431,7 +431,7 @@ export class Story {
       this.ui.banner('Prologue Clear!', 'The portal has awakened')
       this.ui.system('Title acquired: 『The Extra One』')
       this.game.sfx.levelUp()
-      setTimeout(() => this.game.narrate(STORY.forest.clear), 2600)
+      setTimeout(() => this.game.episodes.reach('forest-clear'), 2600)
     }, 2000)
   }
 

@@ -9,6 +9,15 @@ cel-shaded, ink-outlined, with a faded film grade and episode title cards.
 
 ## Features
 
+- **Season 1 — fifteen anime episodes.** The story plays out as cutscenes: painted
+  backgrounds, characters sliding in, voiced dialogue, title cards and a "next time" preview,
+  from the rainy classroom where Class 2-B is summoned to the slow life above the clouds.
+  Watch them again from the 🎬 menu.
+- **Anime people.** Everyone has an anime face (with expressions), their own hairstyle and
+  colours, and clothes — the summoned students in Seiran High uniforms.
+- **Voices.** Each character babbles in their own pitch as their lines type out, visual-novel
+  style, with a portrait matching how they look in the world.
+- **Festival villages** — paper lanterns, bunting, blossom trees dropping petals, shrine gates.
 - **Open world** — walk anywhere: villages of timber-framed houses, dirt roads, farms with
   farmers working the fields, horses in paddocks and pulling carts, and forests to get lost in.
 - **Over-the-shoulder camera** — follows you as you run, drag to look around, pinch to zoom.

@@ -1,3 +1,4 @@
+import { lookOf } from './people.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SCATTER, terrainHeight } from '../world/planet.js'
@@ -56,6 +57,18 @@ const STYLES = {
   moon: { wall: [0x8a8a90], timber: 0x3a3a40, roof: [0x5a5a64], stone: 0x6a6a70, roofType: 'pitch', dirt: 0x7a7a80 },
   mars: { wall: [0x8a5040], timber: 0x3a2018, roof: [0x5a2a20], stone: 0x6a3a2a, roofType: 'pitch', dirt: 0x8a4a34 },
   ocean: { wall: [0xd8d0b8], timber: 0x6a5038, roof: [0x3a6a8a], stone: 0x9aa4a8, roofType: 'pitch', dirt: 0xc8b890 },
+}
+
+/** Lantern paper, bunting cloth, and what blooms in each world. */
+const LANTERN = [0xff5a3a, 0xff8a3a, 0xffc04a]
+const BUNTING = [0xe8402a, 0xffd04a, 0x3a8ad8, 0xffffff, 0x4ac06a, 0xf07ab0]
+const BLOOM = {
+  terra: [0xffb8cc, 0xffc8d8, 0xf4a0bc],
+  jungle: [0xff6a5a, 0x3aa05a, 0xffa040],
+  desert: [0xf0d070, 0x8ab04a, 0xe8a050],
+  tundra: [0xf0f6ff, 0xd8e8f8, 0xc8d8f0],
+  volcanic: [0xc8282a, 0x8a1a1a, 0xe8502a],
+  sky: [0xffd0e8, 0xfff0f8, 0xe8c8ff],
 }
 
 /** Clothing per kind of villager: the bots' suit colour. */
@@ -408,6 +421,8 @@ export class Realm {
     const obstacles = []
     const rand = rng(hashOf(`${L.key}:build`))
 
+    this.blossoms = []
+    this.petals = null
     for (const road of L.roads) this._road(b, road, style, ground)
     this._portal(b, L.portal, ground, obstacles)
     if (L.hasCamp) this._camp(b, L.camp, style, ground, obstacles)
@@ -433,6 +448,7 @@ export class Realm {
     }
 
     for (const mesh of b.build(this.materials)) this.group.add(mesh)
+    this._petals()
     this._forests(L, ground, obstacles)
     this._spawnHorses(L, ground)
 
@@ -703,15 +719,73 @@ export class Realm {
         else b.add(BOX, 0x9a7448, x, y + 0.35, z, { sx: 0.7, sy: 0.7, sz: 0.7, yaw: rand(), jitter: 0.1 })
       }
     }
+    // Paper lanterns on wooden posts round the green, with festival bunting strung between
+    // them: an anime village on the night of a summer festival, every night.
+    const style = STYLES[this.colony.planet.id] || STYLES.terra
+    const posts = []
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + 0.4
       const x = v.x + Math.cos(a) * 5.4
       const z = v.z + Math.sin(a) * 5.4
       const y = ground(x, z)
-      b.add(BOX, 0x3a3030, x, y + 1.2, z, { sx: 0.12, sy: 2.4, sz: 0.12 })
-      b.add(BOX, 0xffd68a, x, y + 2.45, z, { sx: 0.3, sy: 0.32, sz: 0.3, into: 'glow' })
-      b.add(CONE4, 0x3a3030, x, y + 2.75, z, { sx: 0.5, sy: 0.3, sz: 0.5 })
+      posts.push({ x, y, z })
+      b.add(BOX, style.timber, x, y + 1.3, z, { sx: 0.16, sy: 2.6, sz: 0.16 })
+      b.add(BOX, style.timber, x, y + 2.5, z, { sx: 0.7, sy: 0.1, sz: 0.1, yaw: a })
+      // The lantern: a red paper globe with black caps, hanging from the arm.
+      const lx = x + Math.cos(a) * 0.28
+      const lz = z - Math.sin(a) * 0.28
+      b.add(SPHERE, LANTERN[i % LANTERN.length], lx, y + 2.05, lz, { sx: 0.46, sy: 0.6, sz: 0.46, into: 'glow' })
+      b.add(CYL, 0x1a1414, lx, y + 2.37, lz, { sx: 0.3, sy: 0.06, sz: 0.3 })
+      b.add(CYL, 0x1a1414, lx, y + 1.74, lz, { sx: 0.3, sy: 0.06, sz: 0.3 })
       obstacles.push({ x, z, r: 0.25, keep: 0.4 })
+    }
+    for (let i = 0; i < posts.length; i++) {
+      const p0 = posts[i]
+      const p1 = posts[(i + 1) % posts.length]
+      const flags = 9
+      for (let k = 1; k < flags; k++) {
+        const t = k / flags
+        const x = p0.x + (p1.x - p0.x) * t
+        const z = p0.z + (p1.z - p0.z) * t
+        // The string sags in the middle.
+        const y = p0.y + (p1.y - p0.y) * t + 2.55 - Math.sin(t * Math.PI) * 0.55
+        const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z) + Math.PI / 2
+        b.add(CONE4, BUNTING[(k + i) % BUNTING.length], x, y - 0.16, z, { sx: 0.26, sy: 0.34, sz: 0.04, yaw, pitch: Math.PI })
+      }
+    }
+    // Blossom trees round the square, in whatever blooms in this part of the world.
+    const bloom = BLOOM[this.colony.planet.id] || BLOOM.terra
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 1.2 + rand() * 0.4
+      const x = v.x + Math.cos(a) * 7.6
+      const z = v.z + Math.sin(a) * 7.6
+      if (obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r || 1) + 1.6)) continue
+      const y = ground(x, z)
+      b.add(CYL, 0x4a2e22, x, y + 1.1, z, { sx: 0.32, sy: 2.2, sz: 0.32, roll: 0.08 })
+      for (let k = 0; k < 5; k++) {
+        const ca = (k / 5) * Math.PI * 2 + rand()
+        const r = k === 0 ? 0 : 0.95
+        b.add(SPHERE, bloom[k % bloom.length], x + Math.cos(ca) * r, y + 2.5 + (k === 0 ? 0.5 : rand() * 0.4), z + Math.sin(ca) * r, { sx: 1.9, sy: 1.4, sz: 1.9, jitter: 0.12 })
+      }
+      obstacles.push({ x, z, r: 0.4, keep: 0.6 })
+      ;(this.blossoms ||= []).push({ x, y: y + 2.6, z, color: bloom[0] })
+    }
+    // A vermilion shrine gate at the edge of the green.
+    {
+      const a = 0.4 + Math.PI / 4
+      const x = v.x + Math.cos(a) * 6.6
+      const z = v.z + Math.sin(a) * 6.6
+      const y = ground(x, z)
+      const yaw = Math.atan2(v.x - x, v.z - z) + Math.PI / 2
+      const free = !obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r || 1) + 1.8)
+      if (free) {
+        for (const sd of [-1, 1]) {
+          b.local(CYL, 0xd8402a, x, y, z, yaw, sd * 1.1, 1.35, 0, { sx: 0.26, sy: 2.7, sz: 0.26 })
+          obstacles.push({ x: x + Math.cos(-yaw) * sd * 1.1, z: z + Math.sin(-yaw) * sd * 1.1, r: 0.22, keep: 0.3 })
+        }
+        b.local(BOX, 0x1a1414, x, y, z, yaw, 0, 2.85, 0, { sx: 3.3, sy: 0.22, sz: 0.34 })
+        b.local(BOX, 0xd8402a, x, y, z, yaw, 0, 2.45, 0, { sx: 2.6, sy: 0.16, sz: 0.24 })
+      }
     }
   }
 
@@ -919,8 +993,46 @@ export class Realm {
   }
 
   /** Per frame: horses graze and walk, the windmill turns, the portal swirls, windows glow. */
+  /** Petals drifting down from every blossom tree: one small point cloud for the map. */
+  _petals() {
+    if (!this.blossoms?.length) return
+    const per = 36
+    const n = this.blossoms.length * per
+    const pos = new Float32Array(n * 3)
+    const col = new Float32Array(n * 3)
+    const seed = []
+    const c = new THREE.Color()
+    for (let i = 0; i < n; i++) {
+      const t = this.blossoms[Math.floor(i / per)]
+      c.setHex(t.color)
+      col.set([c.r, c.g, c.b], i * 3)
+      seed.push({ t, a: Math.random() * Math.PI * 2, r: Math.random() * 2.2, h: Math.random() * 2.6, s: 0.25 + Math.random() * 0.3, w: Math.random() * 6 })
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }))
+    points.frustumCulled = false
+    this.group.add(points)
+    this.petals = { points, seed }
+  }
+
   update(dt, elapsed, night) {
     this.portalMat.uniforms.uTime.value = elapsed
+    if (this.petals) {
+      const pos = this.petals.points.geometry.attributes.position
+      this.petals.seed.forEach((p, i) => {
+        p.h -= p.s * dt
+        p.a += dt * 0.4
+        if (p.h < -2.5) {
+          p.h = 0.2 + Math.random() * 0.4
+          p.r = Math.random() * 2.2
+        }
+        const sway = Math.sin(elapsed * 1.3 + p.w) * 0.35
+        pos.setXYZ(i, p.t.x + Math.cos(p.a) * (p.r + 0.6 * (-p.h + 0.5)) + sway, p.t.y + p.h, p.t.z + Math.sin(p.a) * (p.r + 0.6 * (-p.h + 0.5)))
+      })
+      pos.needsUpdate = true
+    }
     if (this.blades) this.blades.rotation.z += dt * 0.6
     this.materials.glow.emissiveIntensity = 0.15 + night * 1.6
     const ground = this._ground
@@ -1027,8 +1139,9 @@ export class Realm {
       const tone = spot ? CLOTHES[spot.kind] : agent.id.startsWith('guildhall:') ? [0x8a3a3a, 0x3a6a3a, 0x6a5a8a][Number(agent.id.slice(-1))] : null
       // Guards wear their swords.
       if (spot?.kind === "guard") agent.tool = "sword"
-      if (tone && agent.suit !== tone) {
-        agent.suit = tone
+      const dressed = lookOf(agent.id).top ?? tone
+      if (dressed && agent.suit !== dressed) {
+        agent.suit = dressed
         agent.colorDirty = true
       }
     }

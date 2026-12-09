@@ -5,6 +5,7 @@ import { hexToWorld } from '../world/plots.js'
 import { BADGE } from '../agents/indicators.js'
 import { Realm, WORLD_RADIUS } from './realm.js'
 import { installCelShading } from './anime.js'
+import { People } from './people.js'
 
 /** The world layer, once the colony exists. */
 export let realm = null
@@ -16,6 +17,8 @@ export let realm = null
  */
 export function isekaiPrepare(colony) {
   realm = new Realm(colony)
+  // Anime people, not astronauts: heads, faces, hair and clothes instead of helmets.
+  colony.astronauts.decor = new People(colony.astronauts)
   colony.ship.group.visible = false
   colony.quietWork = true
   colony.astronauts.noChecks = true

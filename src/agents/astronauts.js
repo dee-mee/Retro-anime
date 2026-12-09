@@ -282,8 +282,15 @@ export class Astronauts {
 
     const material = decorateSkinned(
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.04 }),
-      this.crewUniforms
+      this.crewUniforms,
+      { outfit: Boolean(this.decor) }
     )
+    if (this.decor) {
+      // Per-instance colours for the legs and hands; `decor` fills them in.
+      const white = new Float32Array(this.capacity * 3).fill(1)
+      geo.setAttribute('aBottom', new THREE.InstancedBufferAttribute(white, 3).setUsage(THREE.DynamicDrawUsage))
+      geo.setAttribute('aSkin', new THREE.InstancedBufferAttribute(white.slice(), 3).setUsage(THREE.DynamicDrawUsage))
+    }
 
     const mesh = new THREE.InstancedMesh(geo, material, this.capacity)
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -1499,6 +1506,10 @@ export class Astronauts {
     let hands = 0
     let staticDirty = false
     const props = this.props
+    // Anything that dresses the crew differently (the isekai build's anime people) hangs off
+    // the same head-bone matrix the helmet does.
+    const decor = this.decor
+    decor?.begin(this)
     props.begin()
     props.update(elapsed)
     for (const agent of this.agents) {
@@ -1539,6 +1550,7 @@ export class Astronauts {
         setPart(child, worn, face, i, 0, P.headUp, 0, 0, 0, 0)
         setPart(child, worn, antenna, i, P.antX, P.antY, P.antZ, P.antRx, 0, P.antRz)
         setPart(child, worn, tip, i, P.antX, P.antY, P.antZ, P.antRx, 0, P.antRz)
+        decor?.write(agent, i, worn, P.headUp)
 
         attachMatrixAt(rig, agent.frame, this.chestSlot, bone)
         worn.multiplyMatrices(root, bone)
@@ -1596,6 +1608,7 @@ export class Astronauts {
     }
 
     const n = i
+    decor?.end(n)
     props.end()
     // The glowing parts pulse every frame; the rest only re-upload when something moved slot.
     const animated = new Set(['tip', 'lamp'])

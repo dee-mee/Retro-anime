@@ -205,7 +205,7 @@ async function bake(dropMeshes = DROP_MESHES, tweaks = TWEAKS) {
   const bones = skeleton.bones
   const boneIndex = new Map(bones.map((b, i) => [b.name, i]))
 
-  const geometry = mergeBody(skinned, dropMeshes)
+  const geometry = mergeBody(skinned, dropMeshes, bones)
   const bake = bakeClips(root, skeleton, skinned[0], gltf.animations, tweaks)
 
   return { geometry, bones, boneIndex, ...bake }
@@ -218,9 +218,16 @@ async function bake(dropMeshes = DROP_MESHES, tweaks = TWEAKS) {
  * UVs go: the pack's texture is a name badge and a smiley, and the colony paints its crew
  * from its own suit palette instead.
  */
-function mergeBody(skinned, dropMeshes) {
+/**
+ * Which piece of clothing each bone is under, for builds that dress the mannequin in more
+ * than one colour (see `decorateSkinned`'s `outfit`): 0 top, 1 bottom, 2 bare skin, 3 shoes.
+ */
+const OUTFIT_PART = { hips: 1, upperlegl: 1, lowerlegl: 1, upperlegr: 1, lowerlegr: 1, footl: 3, toesl: 3, footr: 3, toesr: 3, handl: 2, handr: 2, wristl: 2, wristr: 2 }
+
+function mergeBody(skinned, dropMeshes, bones = []) {
   const drop = new Set(dropMeshes)
   const parts = []
+  const partOfBone = bones.map((b) => OUTFIT_PART[plainName(b.name)] ?? 0)
 
   for (const mesh of skinned) {
     if (drop.has(mesh.name)) continue
@@ -242,6 +249,16 @@ function mergeBody(skinned, dropMeshes) {
       }
       geo.setAttribute(name, new THREE.BufferAttribute(data, size))
     }
+    // The outfit part each vertex belongs to: that of the bone with the most say over it.
+    const idx = geo.getAttribute('skinIndex')
+    const wt = geo.getAttribute('skinWeight')
+    const part = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      let best = 0
+      for (let k = 1; k < 4; k++) if (wt.getComponent(i, k) > wt.getComponent(i, best)) best = k
+      part[i] = partOfBone[idx.getComponent(i, best)] ?? 0
+    }
+    geo.setAttribute('aPart', new THREE.BufferAttribute(part, 1))
     if (src.index) geo.setIndex(Array.from(src.index.array))
     parts.push(geo)
   }
@@ -404,10 +421,30 @@ export function frameFor(clip, time) {
  * it had normals would skin against an uninitialised matrix and the crew would cast the
  * shadow of a folded-up bind pose.
  */
-export function decorateSkinned(material, uniforms, { normals = true } = {}) {
+export function decorateSkinned(material, uniforms, { normals = true, outfit = false } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     withCurve(shader)
+
+    // Clothes in more than one colour: the instance colour is the top, and two more
+    // per-instance colours dress the legs and the bare hands. Shoes are the bottoms, darker.
+    if (outfit) {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           attribute float aPart;
+           attribute vec3 aBottom;
+           attribute vec3 aSkin;`
+        )
+        .replace(
+          '#include <color_vertex>',
+          `#include <color_vertex>
+           #ifdef USE_INSTANCING_COLOR
+             vColor.rgb = aPart < 0.5 ? instanceColor.rgb : aPart < 1.5 ? aBottom : aPart < 2.5 ? aSkin : aBottom * 0.32;
+           #endif`
+        )
+    }
 
     shader.vertexShader = shader.vertexShader
       .replace(

@@ -109,4 +109,52 @@ export class Sfx {
   dash() {
     this._hiss(0.2, 600, 2400, 0.2)
   }
+
+  /**
+   * One syllable of a character's voice (see voices.js): a short pitched blip through a
+   * formant filter, its note nudged by the letter so a line has a melody of its own.
+   */
+  voice(v, ch = 'a') {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const t = ctx.currentTime
+    const code = ch.toLowerCase().charCodeAt(0)
+    const vowel = 'aeiou'.includes(ch.toLowerCase())
+    const f = v.pitch * (1 + ((code % 7) - 3) * 0.045) * (vowel ? 1.06 : 1)
+    const o = ctx.createOscillator()
+    o.type = v.type
+    o.frequency.setValueAtTime(f * 1.04, t)
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.05)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = v.formant * (vowel ? 1.1 : 0.9)
+    bp.Q.value = 1.4
+    const g = ctx.createGain()
+    const peak = v.type === 'sine' ? 0.14 : 0.09
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.008)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
+    o.connect(bp).connect(g).connect(this.out)
+    o.start(t)
+    o.stop(t + 0.09)
+    if (v.shimmer) this._tone('sine', f * 2, f * 2.02, 0.09, 0.03)
+    if (v.growl) this._tone('sawtooth', f * 0.5, f * 0.48, 0.08, 0.05)
+  }
+
+  /** The white flash of something big happening. */
+  flash() {
+    this._hiss(0.6, 4000, 300, 0.3)
+    ;[1047, 1568, 2093].forEach((fr, i) => this._tone('sine', fr, fr, 0.5, 0.05, i * 0.04))
+  }
+
+  thud() {
+    this._tone('sine', 110, 40, 0.35, 0.35)
+    this._hiss(0.25, 800, 120, 0.25)
+  }
+
+  /** The little fanfare under an episode title. */
+  sting() {
+    ;[392, 494, 587, 784].forEach((f, i) => this._tone('triangle', f, f, i === 3 ? 0.7 : 0.18, 0.13, i * 0.12))
+    this._tone('sine', 196, 196, 0.9, 0.08, 0.36)
+  }
 }

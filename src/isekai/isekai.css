@@ -1039,3 +1039,421 @@ body.isekai {
   user-select: text;
   word-break: break-all;
 }
+
+/* ── dialogue portraits ─────────────────────────────────────────────────────────────── */
+
+.ik-dialog .pt {
+  display: none;
+}
+.ik-dialog.with-portrait {
+  padding-left: 132px;
+}
+.ik-dialog.with-portrait .pt {
+  display: block;
+  position: absolute;
+  left: 6px;
+  bottom: 0;
+  width: 124px;
+  height: 150px;
+  pointer-events: none;
+}
+.ik-dialog.with-portrait .pt canvas {
+  width: 124px;
+  height: 150px;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(2px 0 0 rgba(127, 216, 255, 0.4));
+}
+.ik-dialog.with-portrait .nm {
+  left: 140px;
+}
+
+/* ── cutscenes: Season 1 ────────────────────────────────────────────────────────────── */
+
+.ik-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  overflow: hidden;
+  background: #000;
+  pointer-events: auto;
+  font-family: system-ui, sans-serif;
+}
+.ik-scene.on {
+  display: block;
+  animation: ik-scene-in 0.45s ease;
+}
+.ik-scene.out {
+  animation: ik-scene-out 0.45s ease forwards;
+}
+@keyframes ik-scene-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ik-scene-out {
+  to {
+    opacity: 0;
+  }
+}
+.ik-scene .bg,
+.ik-scene .bg .layer,
+.ik-scene .fx,
+.ik-scene .fx > div {
+  position: absolute;
+  inset: 0;
+}
+.ik-scene .bg .layer {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  /* The faded colour and soft grain of a VHS rip of an old TV anime. */
+  filter: saturate(0.92) contrast(1.04) sepia(0.12);
+}
+.ik-scene .bg .layer.in {
+  opacity: 1;
+  animation: ik-pan 14s ease-in-out infinite alternate;
+}
+.ik-scene .bg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@keyframes ik-pan {
+  from {
+    transform: scale(1.06) translateX(-1.5%);
+  }
+  to {
+    transform: scale(1.06) translateX(1.5%);
+  }
+}
+.ik-scene .spin {
+  transform-box: fill-box;
+}
+/* Film grain and scanlines over everything. */
+.ik-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45));
+}
+.ik-scene .bars::before,
+.ik-scene .bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6vh;
+  background: #000;
+  z-index: 8;
+}
+.ik-scene .bars::before {
+  top: 0;
+}
+.ik-scene .bars::after {
+  bottom: 0;
+}
+
+/* Characters slide in from their side and dim while someone else talks. */
+.ik-scene .chars .ch {
+  position: absolute;
+  bottom: 0;
+  width: min(44vh, 34vw);
+  height: min(53vh, 41vw);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.35s ease, filter 0.3s ease;
+  z-index: 3;
+  pointer-events: none;
+}
+.ik-scene .chars .ch canvas {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.5));
+}
+.ik-scene .chars .ch.flip canvas {
+  transform: scaleX(-1);
+}
+.ik-scene .chars .left {
+  left: 4vw;
+  transform: translateX(-60%);
+}
+.ik-scene .chars .right {
+  right: 4vw;
+  transform: translateX(60%);
+}
+.ik-scene .chars .center {
+  left: 50%;
+  margin-left: calc(min(44vh, 34vw) / -2);
+  transform: translateY(30%);
+}
+.ik-scene .chars .ch.in {
+  opacity: 1;
+  transform: none;
+}
+.ik-scene .chars .ch.dim {
+  filter: brightness(0.55) saturate(0.7);
+}
+
+/* The line of dialogue. */
+.ik-scene .box {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(6vh + 10px);
+  transform: translateX(-50%);
+  width: min(860px, 86vw);
+  min-height: 88px;
+  padding: 18px 22px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(12, 22, 48, 0.92), rgba(6, 12, 30, 0.95));
+  border: 2px solid #9fd8ff;
+  box-shadow: 0 0 0 4px rgba(10, 20, 40, 0.8), 0 10px 30px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.ik-scene .box.on {
+  opacity: 1;
+}
+.ik-scene .box .nm {
+  position: absolute;
+  top: -17px;
+  left: 18px;
+  padding: 4px 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e0405a, #a02040);
+  border: 2px solid #fff;
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.ik-scene .box .nm:empty {
+  display: none;
+}
+.ik-scene .box .tx {
+  font-size: clamp(14px, 2.3vw, 19px);
+  line-height: 1.5;
+  text-shadow: 0 1px 0 #000;
+}
+.ik-scene .box.narration {
+  background: rgba(0, 0, 0, 0.6);
+  border-color: rgba(255, 255, 255, 0.35);
+  text-align: center;
+  font-style: italic;
+}
+.ik-scene .box.system {
+  border-color: #7fd8ff;
+  background: rgba(4, 30, 52, 0.94);
+}
+.ik-scene .box.system .nm {
+  background: linear-gradient(90deg, #1b6aa8, #0e3a68);
+}
+.ik-scene .box.system .tx {
+  color: #bfefff;
+  font-family: ui-monospace, monospace;
+}
+.ik-scene .box .more {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  font-size: 12px;
+  color: #9fd8ff;
+  animation: ik-more 0.8s ease-in-out infinite alternate;
+}
+@keyframes ik-more {
+  to {
+    transform: translateY(4px);
+  }
+}
+.ik-scene .skip {
+  position: absolute;
+  z-index: 12;
+  top: calc(6vh + 10px);
+  right: 16px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 12px;
+}
+
+/* A title card inside a scene. */
+.ik-scene .card {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(10, 6, 20, 0.85), rgba(0, 0, 0, 0.95));
+}
+.ik-scene .card.on {
+  animation: ik-card 0.5s ease forwards;
+}
+.ik-scene .card .no {
+  font-family: Impact, 'Arial Black', system-ui, sans-serif;
+  letter-spacing: 0.4em;
+  color: #fff;
+  font-size: clamp(16px, 2.6vw, 24px);
+}
+.ik-scene .card .ttl {
+  font-family: Impact, 'Arial Black', system-ui, sans-serif;
+  font-size: clamp(28px, 6vw, 60px);
+  color: #ffe04a;
+  -webkit-text-stroke: 2px #1a0a0a;
+  text-shadow: 4px 4px 0 #c8202a, 8px 8px 0 #1a0a0a;
+  text-align: center;
+  padding: 0 6vw;
+  transform: rotate(-3deg);
+}
+@keyframes ik-card {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Effects. */
+.ik-scene .flash {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.ik-scene .flash.on {
+  animation: ik-flash 0.9s ease-out;
+}
+@keyframes ik-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ik-scene.shake {
+  animation: ik-shake 0.5s linear;
+}
+@keyframes ik-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(-12px, 6px);
+  }
+  40% {
+    transform: translate(10px, -8px);
+  }
+  60% {
+    transform: translate(-8px, -4px);
+  }
+  80% {
+    transform: translate(6px, 8px);
+  }
+}
+.ik-scene .fx {
+  z-index: 2;
+  pointer-events: none;
+}
+.ik-scene .fx .speed {
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 255, 255, 0.0) 0deg 4deg, rgba(255, 255, 255, 0.35) 4deg 5deg);
+  mask-image: radial-gradient(circle, transparent 22%, #000 60%);
+  -webkit-mask-image: radial-gradient(circle, transparent 22%, #000 60%);
+  animation: ik-speed 0.25s steps(2) infinite;
+}
+@keyframes ik-speed {
+  to {
+    transform: rotate(3deg);
+  }
+}
+.ik-scene .fx .circle svg {
+  width: 100%;
+  height: 100%;
+  animation: ik-glow 1.2s ease-in-out infinite alternate;
+}
+@keyframes ik-glow {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ik-scene .fx .rain i,
+.ik-scene .fx .petals i,
+.ik-scene .fx .snow i,
+.ik-scene .fx .sparkle i {
+  position: absolute;
+  top: -10%;
+  display: block;
+}
+.ik-scene .fx .rain i {
+  width: 2px;
+  height: 60px;
+  background: linear-gradient(transparent, rgba(200, 220, 255, 0.7));
+  animation: ik-fall linear infinite;
+}
+.ik-scene .fx .petals i {
+  width: 12px;
+  height: 9px;
+  border-radius: 80% 0 80% 0;
+  background: #ffc0d4;
+  animation: ik-drift linear infinite;
+}
+.ik-scene .fx .snow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  animation: ik-drift linear infinite;
+}
+.ik-scene .fx .sparkle i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff6c8;
+  box-shadow: 0 0 8px 3px rgba(255, 230, 140, 0.8);
+  animation: ik-twinkle 2s ease-in-out infinite;
+}
+@keyframes ik-fall {
+  to {
+    transform: translateY(120vh);
+  }
+}
+@keyframes ik-drift {
+  to {
+    transform: translate(18vw, 120vh) rotate(720deg);
+  }
+}
+@keyframes ik-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* The season list. */
+.ik-w .row.ep {
+  align-items: center;
+  gap: 10px;
+}
+.ik-w .row.ep.locked {
+  opacity: 0.5;
+}

@@ -1,3 +1,4 @@
+import { SEASON } from './episodes.js'
 import { STAVES, FRUITS, DUNGEONS, FACILITIES, GRIMOIRES, ITEMS, MONSTERS, RANKS, REGIONS, REGION_BY_ID, SKILLS, SMITH_UPGRADES, rankIndex } from './data.js'
 import {
   CAMP,
@@ -257,6 +258,27 @@ const MENUS = {
          ${row('Times fallen', save.stats.deaths)}
        </div>
        <div class="sec">TITLES</div><div>${titles().map(esc).join(' · ')}</div>`
+    )
+  },
+
+  /** Season 1: every episode seen so far, to watch again; the rest are still a mystery. */
+  season(game) {
+    const seen = save.episodes || {}
+    const list = SEASON.map((ep) => {
+      const got = seen[ep.no]
+      const title = got ? esc(ep.title.replaceAll('{pet}', save.pet?.name || 'the beast')) : '? ? ?'
+      return `<div class="row ep${got ? '' : ' locked'}"><span><b>Episode ${ep.no}</b> · ${title}</span>${got ? `<button type="button" class="act" data-ep="${ep.no}">▶ Watch</button>` : '<small>not yet aired</small>'}</div>`
+    }).join('')
+    game.ui.openWindow(
+      'SEASON 1 — OTHERWORLD COLONY',
+      `<div class="muted" style="padding-top:0">${Object.keys(seen).length} of ${SEASON.length} episodes seen. New episodes air as the story goes on.</div>${list}`,
+      (root) =>
+        root.querySelectorAll('[data-ep]').forEach((b) =>
+          b.addEventListener('click', () => {
+            game.ui.closeWindow()
+            game.episodes.play(Number(b.dataset.ep))
+          })
+        )
     )
   },
 
